@@ -74,11 +74,12 @@ class PipeIf(implicit val p: HPipeParameters)
     (req.fire ^ resp.fire) -> req.fire,
   )(sent)
 
-  val reqEpoch = RegZero(UInt(p.EpochWidth.W))
-  reqEpoch := Mux(req.fire, reqEpoch +% 1.U, reqEpoch)
+  val reqEpoch     = RegZero(UInt(p.EpochWidth.W))
+  val nextReqEpoch = Mux(req.fire, reqEpoch +% 1.U, reqEpoch)
+  reqEpoch := nextReqEpoch
 
   val realignReady = WireZero(Bool())
-  req.valid     := (!sent || resp.fire) && realignReady && !flush
+  req.valid     := (!sent || resp.fire) && !flush
   req.bits.addr := align4(pc)
 
   val inflight = RegZero(new PcReqInfo)
@@ -98,7 +99,7 @@ class PipeIf(implicit val p: HPipeParameters)
 
   respEpoch :=
     MuxIf(
-      flush                    -> reqEpoch,
+      flush                    -> nextReqEpoch,
       (resp.fire && respMatch) -> (respEpoch +% 1.U),
     )(respEpoch)
 
