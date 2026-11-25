@@ -19,7 +19,7 @@ import mill.util.VcsVersionModule
 object `hpipe` extends SbtModule with ScalafmtModule with PublishModule
     with VcsVersionModule { m =>
   override def scalaVersion = "2.13.18"
-  def chiselVersion         = "7.15.0"
+  def chiselVersion         = "7.17.0"
 
   def moduleDir              = super.moduleDir / os.up
   override def scalacOptions = Seq(

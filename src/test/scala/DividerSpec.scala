@@ -3,6 +3,7 @@ package hpipe
 import chisel3._
 import chisel3.experimental.BundleLiterals._
 import chisel3.simulator.scalatest.ChiselSim
+import chisel3.simulator.scalatest.Cli.EmitFst
 import hammer.model.Fixed
 import hammer.test._
 import java.util.Random
@@ -10,10 +11,10 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 import hpipe.widget.IntDiv
 
-class DividerSpec extends AnyFreeSpec with Matchers with ChiselSim {
+class DividerSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst {
 
   def sim(width: Int) =
-    Sim(new IntDiv(width)(HPipeParameters())) { dut =>
+    simulate(new IntDiv(width)(HPipeParameters())) { dut =>
       Test(s"UInt$width", dut) { dut =>
         dut.io.signed.poke(false)
         for (i <- 0 until 1024) {

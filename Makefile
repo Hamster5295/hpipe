@@ -31,7 +31,7 @@ test-wave:
 	@mkdir -p $(TEST_DIR)
 	@rm -rf $(TEST_TARGET_DIR)
 	@echo Conducting Test for $(TEST_TARGET) with Vcd
-	@$(MILL) $(PRJ).test.testOnly $(TEST_TARGET) --verbose -- -DemitVcd=1
+	@$(MILL) $(PRJ).test.testOnly $(TEST_TARGET) --verbose -- -DemitFst=1
 
 format:
 	@$(MILL) _.reformat
