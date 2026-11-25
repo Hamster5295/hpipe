@@ -11,7 +11,7 @@ case class HPipeParameters(
     val XLEN: Int = 32,
 
     val InstWidth: Int = 32,
-    val DataWidth: Int = 32,
+    val AddrWidth: Int = 32,
 
     val ResetVector: String = "x80000000",
 
@@ -30,9 +30,11 @@ case class HPipeParameters(
 ) {
 
   require(XLEN == 32, "XLEN is limited to 32 only!")
+  require(InstWidth == 32, "Instruction Width is limited to 32 only!")
 
   val XRegAddrWidth = log2Ceil(XLEN)
-  val AddrWidth     = DataWidth
+
+  val DataWidth = XLEN
 
   val PcUnusedWidth = if (ExtC) 1 else 2
   val PcUsedWidth   = XLEN - PcUnusedWidth
