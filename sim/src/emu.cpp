@@ -186,6 +186,7 @@ void emu_run(char *file) {
 
     if (diff_enabled()) {
       if (diff_cmp()) {
+        ret = 1;
         ERR("[DIFF] FAILED @pc=0x%08X", cpu->io_sim_retire_pc);
         break;
       }
