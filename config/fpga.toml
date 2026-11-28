@@ -1,5 +1,3 @@
 UseArithMacro = true
 
-FirOpts = [
-    "--lowering-options=mitigateVivadoArrayIndexConstPropBug"
-]
+FirOpts = ["--lowering-options=mitigateVivadoArrayIndexConstPropBug"]

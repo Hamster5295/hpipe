@@ -1,5 +1,3 @@
-UseArithMacro = true
+UseArithMacro = false
 
-FirOpts = [
-    "--lowering-options=disallowLocalVariables,disallowPackedArrays"
-]
+FirOpts = ["--lowering-options=disallowLocalVariables,disallowPackedArrays"]
