@@ -17,8 +17,11 @@ class MulDivUnitIO(implicit val p: HPipeParameters) extends Bundle {
   val op     = Input(UInt(3.W))
   val result = Output(Word())
 
-  val valid = Input(Bool())
-  val busy  = Output(Bool())
+  val fire  = Input(Bool())
+  val flush = Input(Bool())
+
+  val busy = Output(Bool())
+  val done = Output(Bool())
 }
 
 class MulDivUnit(implicit val p: HPipeParameters) extends Module {
@@ -30,8 +33,8 @@ class MulDivUnit(implicit val p: HPipeParameters) extends Module {
   val isRem      = io.op.msb() && io.op(1)
 
   val mul = Module(new IntMul(32))
-  mul.io.valid   := io.valid && isMul
-  mul.io.clear   := ~io.valid
+  mul.io.fire    := io.fire && isMul
+  mul.io.clear   := io.flush
   mul.io.a       := io.src1
   mul.io.b       := io.src2
   mul.io.aSigned := io.op.in(Mul.asUInt, Mulh.asUInt, Mulhsu.asUInt)
@@ -41,8 +44,8 @@ class MulDivUnit(implicit val p: HPipeParameters) extends Module {
   div.io.dividend := io.src1
   div.io.divisor  := io.src2
   div.io.signed   := io.op.in(Div.asUInt, Rem.asUInt)
-  div.io.valid    := io.valid && (isDiv || isRem)
-  div.io.clear    := ~io.valid
+  div.io.fire     := io.fire && (isDiv || isRem)
+  div.io.clear    := io.flush
 
   io.result := MuxIf(
     isRem      -> div.io.remainder,
@@ -50,4 +53,5 @@ class MulDivUnit(implicit val p: HPipeParameters) extends Module {
     isMulUpper -> mul.io.o.head(p.DataWidth),
   )(mul.io.o.end(p.DataWidth))
   io.busy := Mux(isMul, mul.io.busy, div.io.busy)
+  io.done := Mux(isMul, mul.io.done, div.io.done)
 }

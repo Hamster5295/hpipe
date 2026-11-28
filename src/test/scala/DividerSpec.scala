@@ -23,11 +23,11 @@ class DividerSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst 
           val quo = a / b
           val rem = a % b
 
-          dut.io.valid.poke(true)
+          dut.io.fire.poke(true)
           dut.io.dividend.poke(a)
           dut.io.divisor.poke(b)
           dut.clock.step()
-          dut.io.valid.poke(false)
+          dut.io.fire.poke(false)
 
           while (dut.io.busy.peekBoolean()) {
             dut.clock.step()
@@ -50,11 +50,11 @@ class DividerSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst 
           val quo = a / b
           val rem = a % b
 
-          dut.io.valid.poke(true)
+          dut.io.fire.poke(true)
           dut.io.dividend.poke(a)
           dut.io.divisor.poke(b)
           dut.clock.step()
-          dut.io.valid.poke(false)
+          dut.io.fire.poke(false)
 
           while (dut.io.busy.peekBoolean()) {
             dut.clock.step()

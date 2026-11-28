@@ -6,19 +6,7 @@ import hammer._
 import harith.uint.UIntSrt4Div
 import hpipe._
 
-class IntDivIO(width: Int) extends Bundle {
-  val valid    = Input(Bool())
-  val dividend = Input(UInt(width.W))
-  val divisor  = Input(UInt(width.W))
-  val signed   = Input(Bool())
-  val clear    = Input(Bool())
-
-  val busy      = Output(Bool())
-  val quotient  = Output(UInt(width.W))
-  val remainder = Output(UInt(width.W))
-}
-
-class IntDiv(width: Int)(implicit p: HPipeParameters) extends Module {
+class IntLegacyDiv(width: Int)(implicit p: HPipeParameters) extends Module {
   val io = IO(new IntDivIO(width))
 
   val reg = RegZero(UInt((width * 2 + 1).W))
@@ -26,7 +14,7 @@ class IntDiv(width: Int)(implicit p: HPipeParameters) extends Module {
   val busy  = RegInit(false.B)
   val timer = RegZero(UInt(log2Ceil(width).W))
 
-  val fire = !busy && io.valid
+  val fire = io.fire
 
   val dividedByZero = !io.divisor.orR
   val overflow      = io.dividend.msb() && io.divisor.andR && io.signed
@@ -45,6 +33,7 @@ class IntDiv(width: Int)(implicit p: HPipeParameters) extends Module {
     fire                    -> true.B,
     ending                  -> false.B,
   )(busy)
+  io.done := ending
 
   val dividendAbs = Mux(
     io.signed && io.dividend.msb(),
@@ -78,7 +67,8 @@ class IntDiv(width: Int)(implicit p: HPipeParameters) extends Module {
     reg(width * 2 - 1, width),
   )
 
-  io.busy     := (busy || fire) && !ended && RegNext(!exception)
+  io.busy := busy && !ended && RegNext(!exception)
+
   io.quotient := RegNext(MuxIf(
     overflow      -> io.dividend,
     dividedByZero -> Fill(width, 1.U(1.W)),

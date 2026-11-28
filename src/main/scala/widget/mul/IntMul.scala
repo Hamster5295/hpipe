@@ -7,9 +7,11 @@ import harith.uint._
 import hpipe._
 
 class IntMulIO(width: Int) extends Bundle {
-  val valid = Input(Bool())
-  val busy  = Output(Bool())
+  val fire  = Input(Bool())
   val clear = Input(Bool())
+
+  val busy = Output(Bool())
+  val done = Output(Bool())
 
   val a       = Input(UInt(width.W))
   val b       = Input(UInt(width.W))
@@ -21,10 +23,10 @@ class IntMulIO(width: Int) extends Bundle {
 class IntMul(width: Int)(implicit p: HPipeParameters) extends Module {
   val io = IO(new IntMulIO(width))
 
-  val mul = Module(if (p.UseArithMacro) new IntMacroMul(width)
+  val inner = Module(if (p.UseArithMacro) new IntMacroMul(width)
   else new IntAsicMul(width))
 
-  io <> mul.io
+  io <> inner.io
 }
 
 trait IntMulBase {

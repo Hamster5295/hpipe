@@ -16,11 +16,7 @@ class IntMacroMul(width: Int) extends Module with IntMulBase {
 
   io.o := RegNext(mul.io.output.asUInt).asUInt
 
-  // Edge detection
-  val lastValid = RegZero(Bool())
-  lastValid := io.valid
-  val fire = !lastValid && io.valid
-
+  val fire  = io.fire
   val cnter = RegZero(UInt(log2Ceil(latency).W))
   cnter := MuxIf(
     io.clear   -> 0.U,
@@ -28,5 +24,6 @@ class IntMacroMul(width: Int) extends Module with IntMulBase {
     !cnter.orR -> 0.U,
   )(cnter - 1.U)
 
-  io.busy := cnter.orR || fire
+  io.busy := cnter.orR
+  io.done := cnter === 1.U
 }

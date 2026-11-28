@@ -69,6 +69,7 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   // Trap
   val trap = pipeWb.io.retire.trapValid
   pipeIf.io.trap   := trap
+  pipeEx.io.flush  := trap || redirect
   pipeMem.io.flush := trap
 
   io.write.req.valid :=

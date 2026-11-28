@@ -17,6 +17,7 @@ class PipeExIO(implicit p: HPipeParameters) extends StageIO {
   val branch      = Valid(new BranchInfo)
 
   val stall = Input(Bool())
+  val flush = Input(Bool())
 }
 
 class PipeEx(implicit val p: HPipeParameters)
@@ -38,11 +39,15 @@ class PipeEx(implicit val p: HPipeParameters)
   alu.io.inv := fromSg.flags.aluInv
 
   // Mul & Div
-  val mdu = Module(new MulDivUnit)
+  val mdu        = Module(new MulDivUnit)
+  val mulDivBusy = Mux(fromSg.flags.muldiv, mdu.io.busy, false.B)
+  val mulDivFire = (!io.stall && !mulDivBusy) && fromSg.valid
+
   mdu.io.src1  := fromSg.src1
   mdu.io.src2  := fromSg.src2
   mdu.io.op    := fromSg.funct
-  mdu.io.valid := fromSg.flags.muldiv
+  mdu.io.fire  := fromSg.flags.muldiv && mulDivFire
+  mdu.io.flush := io.flush
 
   // csr
   val csrTr   = io.csrTransform
@@ -125,5 +130,5 @@ class PipeEx(implicit val p: HPipeParameters)
   toId.csr.bits.addr := fromSg.csrAddr
   toId.csr.bits.data := csrResult
 
-  io.busy := Mux(fromSg.flags.muldiv, mdu.io.busy, false.B) && !io.stall
+  io.busy := (mulDivBusy && !mdu.io.done) || (mulDivFire && fromSg.flags.muldiv)
 }
