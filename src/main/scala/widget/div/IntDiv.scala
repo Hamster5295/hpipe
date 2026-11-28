@@ -3,7 +3,6 @@ package hpipe.widget
 import chisel3._
 import chisel3.util._
 import hammer._
-import harith.uint.UIntSrt4Div
 import hpipe._
 
 class IntDivIO(width: Int) extends Bundle {
