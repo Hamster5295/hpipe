@@ -69,43 +69,43 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
 
   // Trap
   val trap = pipeWb.io.retire.trapValid
-  pipeIf.io.trap   := trap
-  pipeEx.io.flush  := trap || redirect
-  pipeMem.io.flush := trap
+  pipeIf.io.mret := pipeWb.io.retire.mretValid
+  pipeIf.io.trap := trap
 
-  io.write.req.valid :=
-    Mux(trap, false.B, pipeMem.io.write.req.valid)
+  // Flush
+  val flush = pipeWb.io.retire.flushValid
+  pipeEx.io.flush  := flush || redirect
+  pipeMem.io.flush := flush
 
   pipeId.io.fromIf := RegFlush(
     pipeIf.io.toId,
     !pipeBusyMask.end(5).orR,
-    (pipeIf.io.busy && !pipeBusyMask.end(4).orR) || redirect || trap,
+    (pipeIf.io.busy && !pipeBusyMask.end(4).orR) || redirect || flush,
   )
   pipeSg.io.fromId := RegFlush(
     pipeId.io.toSg,
     !pipeBusyMask.end(4).orR,
-    (pipeId.io.busy && !pipeBusyMask.end(3).orR) || redirect || trap,
+    (pipeId.io.busy && !pipeBusyMask.end(3).orR) || redirect || flush,
   )
   pipeEx.io.fromSg := RegFlush(
     pipeSg.io.toEx,
     !pipeBusyMask.end(3).orR,
-    (pipeSg.io.busy && !pipeBusyMask.end(2).orR) || redirect || trap,
+    (pipeSg.io.busy && !pipeBusyMask.end(2).orR) || redirect || flush,
   )
   pipeMem.io.fromEx := RegFlush(
     pipeEx.io.toMem,
     !pipeBusyMask.end(2).orR,
-    (pipeEx.io.busy && !pipeBusyMask.end(1)) || trap,
+    (pipeEx.io.busy && !pipeBusyMask.end(1)) || flush,
   )
   pipeWb.io.fromMem := RegFlush(
     pipeMem.io.toWb,
     !pipeBusyMask.end(1),
-    pipeMem.io.busy || trap,
+    pipeMem.io.busy || flush,
   )
 
   // Sim
   if (p.Sim) {
-    val sim     = Module(new SimDebugger(this))
-    val chiperf = Module(new ChiperfLogger(this, sim))
+    val sim = Module(new SimDebugger(this))
 
     val si = io.sim.get
     si.retire     := pipeWb.io.retire
@@ -113,5 +113,7 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
     si.csrs       := csrFile.io.csrs
     si.branch     := branch.valid
     si.branchMiss := redirect
+
+    val chiperf = Module(new ChiperfLogger(this, sim))
   }
 }

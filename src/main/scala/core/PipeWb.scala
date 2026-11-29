@@ -20,13 +20,7 @@ class PipeWb(implicit val p: HPipeParameters)
   val fromMem = io.fromMem
 
   io.busy := false.B
-
-  io.regWrite.addr :=
-    Mux(fromMem.valid && fromMem.flags.writeRd, fromMem.rd, 0.U)
-  io.regWrite.data := fromMem.data
-
-  io.csrWrite.addr := Mux(fromMem.flags.csr, fromMem.csrAddr, 0.U)
-  io.csrWrite.data := fromMem.csrData
+  val excp = fromMem.excp
 
   // Interrupt
   val csr       = io.csr
@@ -35,11 +29,38 @@ class PipeWb(implicit val p: HPipeParameters)
   val intr      = intrMask.orR && mie
   val intrCause = InvPriorityEncoder(intrMask)
 
+  // Reg & Csr Write
+  val trap = excp.valid || intr
+
+  io.regWrite.addr :=
+    Mux(fromMem.valid && fromMem.flags.writeRd && !trap, fromMem.rd, 0.U)
+  io.regWrite.data := fromMem.data
+
+  io.csrWrite.addr := Mux(fromMem.flags.csr && !trap, fromMem.csrAddr, 0.U)
+  io.csrWrite.data := fromMem.csrData
+
+  when(fromMem.valid && fromMem.excp.valid) {
+    io.csrWrite.addr := CsrAddr.MTVAL
+    io.csrWrite.data := MuxCase(
+      0.U,
+      Seq(
+        (excp.cause === 0.U) -> fromMem.pc,
+        (excp.cause === 1.U) -> fromMem.pc,
+        (excp.cause === 4.U) -> fromMem.addr,
+        (excp.cause === 5.U) -> fromMem.addr,
+        (excp.cause === 6.U) -> fromMem.addr,
+        (excp.cause === 7.U) -> fromMem.addr,
+      ),
+    )
+  }
+
   val retire = io.retire
   retire.valid      := fromMem.valid
   retire.pc         := fromMem.pc
   retire.inst       := fromMem.inst
-  retire.trap.valid := fromMem.excp.valid || intr
+  retire.trap.valid := trap
   retire.trap.cause := Mux(intr, "x8000_0000".U | intrCause, fromMem.excp.cause)
-  retire.ebreak     := fromMem.flags.ebreak
+
+  retire.mret   := fromMem.flags.mret
+  retire.ebreak := fromMem.flags.ebreak
 }

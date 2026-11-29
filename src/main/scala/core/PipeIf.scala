@@ -27,6 +27,7 @@ class PipeIfIO(implicit p: HPipeParameters) extends StageIO {
 
   val stall = Input(Bool())
   val trap  = Input(Bool())
+  val mret  = Input(Bool())
 
   val csr = Input(new Csrs)
 }
@@ -48,7 +49,7 @@ class PipeIf(implicit val p: HPipeParameters)
   val isWfi                = state === sWfi
 
   val stall = io.stall || isWfi
-  val flush = io.trap || branch.bits.redirect
+  val flush = io.trap || io.mret || branch.bits.redirect
 
   // Pc
   val pc     = RegInit(Addr(), p.ResetVector.U)
@@ -64,6 +65,7 @@ class PipeIf(implicit val p: HPipeParameters)
 
   pc := MuxIf(
     io.trap              -> io.csr.mtvec,
+    io.mret              -> io.csr.mepc,
     branch.bits.redirect -> branch.bits.target,
     !req.fire            -> pc,
     brTake               -> pred.io.read.target,

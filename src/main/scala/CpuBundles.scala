@@ -84,9 +84,15 @@ class RetireInfo(implicit val p: HPipeParameters) extends Bundle {
   val inst  = Inst()
   val trap  = new ExceptionInfo
 
+  val mret   = Bool()
   val ebreak = Bool()
 
-  def trapValid = valid && trap.valid
+  def trapValid   = valid && trap.valid
+  def mretValid   = valid && mret
+  def ebreakValid = valid && ebreak
+  def flushValid  = valid && (trap.valid || mret)
+
+  def normalValid = valid && !trap.valid
 }
 
 class ExceptionInfo(implicit p: HPipeParameters) extends Bundle {
@@ -204,6 +210,7 @@ class Ex2MemIO(implicit p: HPipeParameters) extends PipeIO {
 
 class Mem2WbIO(implicit p: HPipeParameters) extends PipeIO {
   val rd   = XRegAddr()
+  val addr = Addr()
   val data = Word()
 
   val csrAddr = CsrAddr()

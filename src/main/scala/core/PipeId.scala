@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util._
 import hammer._
 import hpipe.decode._
+import hpipe.riscv.ExcpCode._
 import hpipe.riscv.Insts._
 import hpipe.riscv.InstType._
 
@@ -61,14 +62,20 @@ class PipeId(implicit val p: HPipeParameters)
   val excp = toSg.excp
 
   val ecall       = decoded.flags.ecall
+  val ebreak      = decoded.flags.ebreak
   val invalidInst = !decoded.valid
-  val hasExcp     = ecall || invalidInst
+  val hasExcp     = ecall || ebreak || invalidInst
 
   excp.valid := fromIf.excp.valid || hasExcp
   excp.cause := Mux(
     fromIf.excp.valid,
     fromIf.excp.cause,
-    Mux1H(Seq(ecall -> 13.U, invalidInst -> 2.U, !hasExcp -> 0.U)),
+    Mux1H(Seq(
+      ecall       -> EcallFromM.asUInt,
+      ebreak      -> BreakPoint.asUInt,
+      invalidInst -> IllegalInst.asUInt,
+      !hasExcp    -> 0.U,
+    )),
   )
 
   // Valid & Ready

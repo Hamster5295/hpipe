@@ -3,6 +3,7 @@ package hpipe
 import chisel3._
 import chisel3.util._
 import hammer._
+import hpipe.riscv.ExcpCode._
 
 class PipeMemIO(implicit p: HPipeParameters) extends StageIO {
   val read  = new CoreReadPort
@@ -32,7 +33,8 @@ class PipeMem(implicit val p: HPipeParameters)
   ))
 
   io.read.req.valid :=
-    fromEx.valid && fromEx.flags.load && !loadBusy && !loadMisaligned
+    fromEx.valid && fromEx.flags.load && !loadBusy && !loadMisaligned &&
+      !io.flush
   io.read.req.bits.addr := fromEx.addr
 
   io.read.resp.ready := fromEx.flags.load
@@ -60,7 +62,8 @@ class PipeMem(implicit val p: HPipeParameters)
     StoreOp.Word.asUInt -> fromEx.addr.end(2).orR,
   ))
 
-  io.write.req.valid := fromEx.valid && fromEx.flags.store && !storeMisaligned
+  io.write.req.valid :=
+    fromEx.valid && fromEx.flags.store && !storeMisaligned && !io.flush
   io.write.req.bits.addr := fromEx.addr
   io.write.req.bits.data := fromEx.data
   io.write.req.bits.mask := MuxLookup(fromEx.funct, 0.U)(Seq(
@@ -84,12 +87,15 @@ class PipeMem(implicit val p: HPipeParameters)
       (fromEx.flags.store &&
         storeMisaligned) // Store: currently misaligned only
   toWb.excp.cause := MuxIf(
-    fromEx.excp.valid                       -> fromEx.excp.cause,
-    (fromEx.flags.load && loadMisaligned)   -> 4.U, // Load address misaligned
-    (fromEx.flags.store && storeMisaligned) -> 6.U, // Store address misaligned
+    fromEx.excp.valid                     -> fromEx.excp.cause,
+    (fromEx.flags.load && loadMisaligned) ->
+      LoadMisaligned.asUInt, // Load address misaligned
+    (fromEx.flags.store && storeMisaligned) ->
+      StoreAmoMisaligned.asUInt, // Store address misaligned
 
     // Load access fault
-    (fromEx.flags.load && loadDone && io.read.resp.bits.excp) -> 5.U,
+    (fromEx.flags.load && loadDone && io.read.resp.bits.excp) ->
+      LoadAccessFault.asUInt,
   )(fromEx.excp.cause)
 
   // Feed forward

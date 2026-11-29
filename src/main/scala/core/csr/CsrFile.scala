@@ -1,7 +1,6 @@
 package hpipe.csr
 
 import chisel3._
-import chisel3.experimental.BundleLiterals.AddBundleLiteralConstructor
 import chisel3.util._
 import hammer._
 import hpipe._
@@ -59,26 +58,20 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
 
   // mip
   val intr = io.interrupt
-  csr.mip :=
-    csr.mip | (intr.external << 11) | (intr.timer << 7) | (intr.software << 3)
+  csr.mip := (intr.external << 11) | (intr.timer << 7) | (intr.software << 3)
 
   // mstatus
-  csr.mstatus := Mux(
-    io.retire.trapValid,
-    "b1_1000".U ## csr.mstatus(3) ## "b000_0000".U, // MPIE = previous MIE
-    csr.mstatus,
-  )
+  when(io.retire.trapValid)(csr.mstatus :=
+    "b1_1000".U ## csr.mstatus(3) ## "b000_0000".U(7.W))
+
+  when(io.retire.mretValid)(csr.mstatus :=
+    "b1_10001_000".U ## csr.mstatus(7) ## "b000".U(3.W))
 
   // mepc
-  csr.mepc := Mux(io.retire.trapValid, io.retire.pc, csr.mepc)
+  when(io.retire.trapValid)(csr.mepc := io.retire.pc)
 
   // mcause
-  csr.mcause :=
-    Mux(
-      io.retire.trapValid,
-      io.retire.trap.cause,
-      csr.mcause,
-    ) // 11 - ecall from M mode
+  when(io.retire.trapValid)(csr.mcause := io.retire.trap.cause)
 
   // cycle
   val cycleLong = (csr.cycleh ## csr.cycle) +% 1.U
@@ -87,6 +80,6 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
 
   // instret
   val instretLong = (csr.instreth ## csr.instret) +% 1.U
-  csr.instret  := Mux(io.retire.valid, instretLong.end(32), csr.instret)
-  csr.instreth := Mux(io.retire.valid, instretLong.head(32), csr.instreth)
+  csr.instret  := Mux(io.retire.normalValid, instretLong.end(32), csr.instret)
+  csr.instreth := Mux(io.retire.normalValid, instretLong.head(32), csr.instreth)
 }
