@@ -26,7 +26,7 @@ class RetAddrStack(implicit val p: HPipeParameters) extends Module
   val ptr   = RegZero(UInt(config.PtrWidth.W))
 
   def isEmpty = ptr === 0.U
-  def isFull  = ptr === config.Depth.U
+  def isFull  = ptr === (config.Depth - 1).U
 
   val stackTop = ptr -% 1.U
   io.target.valid := ptr =/= 0.U
