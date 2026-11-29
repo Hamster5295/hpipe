@@ -186,6 +186,7 @@ class Sg2ExIO(implicit p: HPipeParameters) extends PipeIO {
 
   val addrBase = Addr()
   val imm      = Word()
+  val isJalr   = Bool()
 
   val funct  = UInt(3.W)
   val flags  = new OpFlags

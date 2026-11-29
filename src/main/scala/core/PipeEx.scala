@@ -9,6 +9,7 @@ import hpipe.csr._
 import hpipe.riscv.AluOp
 import hpipe.riscv.AluOp._
 import hpipe.riscv.CsrOp._
+import hpipe.riscv.ExcpCode._
 
 class PipeExIO(implicit p: HPipeParameters) extends StageIO {
   val fromSg = Input(new Sg2ExIO)
@@ -69,6 +70,8 @@ class PipeEx(implicit val p: HPipeParameters)
   )(alu.io.result)
 
   // Branch - dedicated comparators bypass ALU for shorter critical path
+  val brAddr = Mux(fromSg.isJalr, addr.get(-1, 1) ## 0.U(1.W), addr)
+
   val pred   = io.fromSg.pred
   val brEq   = fromSg.src1 === fromSg.src2
   val brLt   = fromSg.src1.asSInt < fromSg.src2.asSInt
@@ -84,18 +87,21 @@ class PipeEx(implicit val p: HPipeParameters)
 
   // Parallel: target mismatch computed independently of brTake comparison
   val actualTake     = brTake || fromSg.flags.jal
-  val targetMismatch = addr =/= pred.target
+  val targetMismatch = brAddr =/= pred.target
   val branchMiss     =
     (actualTake ^ pred.take) | (actualTake & pred.take & targetMismatch)
 
-  val realTarget = Mux(actualTake, addr, pred.stepPc)
+  val realTarget = Mux(actualTake, brAddr, pred.stepPc)
 
-  io.branch.valid :=
+  val branchValid = fromSg.valid &&
     (fromSg.flags.branch || fromSg.flags.jal || pred.take) && !io.stall
+  val redirect = branchValid && branchMiss
+
+  io.branch.valid         := branchValid
   io.branch.bits.pc       := fromSg.pc
   io.branch.bits.flags    := fromSg.branch
   io.branch.bits.take     := brTake
-  io.branch.bits.redirect := branchMiss && io.branch.valid && fromSg.valid
+  io.branch.bits.redirect := redirect
   io.branch.bits.target   := realTarget // realTarget is the actual branch
   // (When br condition not met, realTarget falls to pc + 4)
   io.branch.bits.stepPc := pred.stepPc
@@ -104,10 +110,10 @@ class PipeEx(implicit val p: HPipeParameters)
   val excp = io.toMem.excp
 
   val brMisaligned =
-    fromSg.flags.branch && addr.end(if (p.ExtC) 1 else 2).orR
+    if (p.ExtC) false.B else actualTake && brAddr(1)
 
   excp.valid := fromSg.excp.valid | brMisaligned
-  excp.cause := Mux(brMisaligned, 0.U, fromSg.excp.cause)
+  excp.cause := Mux(brMisaligned, InstMisaligned.asUInt, fromSg.excp.cause)
 
   // To Mem
   val toMem = io.toMem

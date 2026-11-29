@@ -77,6 +77,7 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
 
   toEx.addrBase := Mux(decoded.useRs1ForAddr, rs1, fromId.pc)
   toEx.imm      := decoded.imm
+  toEx.isJalr   := decoded.flags.jal && decoded.useRs1ForAddr
 
   toEx.funct  := decoded.funct
   toEx.flags  := decoded.flags
