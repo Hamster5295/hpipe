@@ -3,6 +3,7 @@ package hpipe
 import chisel3._
 import chisel3.util._
 import hammer._
+import hpipe.csr._
 
 class PipeSgIO(implicit p: HPipeParameters) extends StageIO {
   val fromId = Input(new Id2SgIO)
@@ -80,7 +81,7 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
   toEx.funct  := decoded.funct
   toEx.flags  := decoded.flags
   toEx.branch := fromId.branch
-  toEx.trap   := fromId.trap
+  toEx.excp   := fromId.excp
   toEx.pred   := fromId.pred
 
   // Pipeline handshake

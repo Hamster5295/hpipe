@@ -82,14 +82,14 @@ class RetireInfo(implicit val p: HPipeParameters) extends Bundle {
   val valid = Bool()
   val pc    = Addr()
   val inst  = Inst()
-  val trap  = new TrapInfo
+  val trap  = new ExceptionInfo
 
   val ebreak = Bool()
 
   def trapValid = valid && trap.valid
 }
 
-class TrapInfo(implicit p: HPipeParameters) extends Bundle {
+class ExceptionInfo(implicit p: HPipeParameters) extends Bundle {
   val valid = Bool()
   val cause = Word()
 }
@@ -150,7 +150,7 @@ class StageModule[T <: StageIO](gen: => T)(implicit p: HPipeParameters)
 class If2IdIO(implicit p: HPipeParameters) extends PipeIO {
   val pred = new BranchPredictInfo
   val isC  = Bool()
-  val trap = new TrapInfo
+  val excp = new ExceptionInfo
 }
 
 class Id2SgIO(implicit p: HPipeParameters) extends PipeIO {
@@ -164,7 +164,7 @@ class Id2SgIO(implicit p: HPipeParameters) extends PipeIO {
   val branch  = new BranchFlags
   val isC     = Bool()
 
-  val trap = new TrapInfo
+  val excp = new ExceptionInfo
   val pred = new BranchPredictInfo
 }
 
@@ -185,7 +185,7 @@ class Sg2ExIO(implicit p: HPipeParameters) extends PipeIO {
   val flags  = new OpFlags
   val branch = new BranchFlags
 
-  val trap = new TrapInfo
+  val excp = new ExceptionInfo
   val pred = new BranchPredictInfo
 }
 
@@ -199,7 +199,7 @@ class Ex2MemIO(implicit p: HPipeParameters) extends PipeIO {
   val csrData = Word()
 
   val flags = new OpFlags()
-  val trap  = new TrapInfo
+  val excp  = new ExceptionInfo
 }
 
 class Mem2WbIO(implicit p: HPipeParameters) extends PipeIO {
@@ -210,7 +210,7 @@ class Mem2WbIO(implicit p: HPipeParameters) extends PipeIO {
   val csrData = Word()
 
   val flags = new OpFlags()
-  val trap  = new TrapInfo
+  val excp  = new ExceptionInfo
 }
 
 // Enums

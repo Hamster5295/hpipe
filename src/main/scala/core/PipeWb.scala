@@ -4,13 +4,14 @@ import chisel3._
 import chisel3.experimental.BundleLiterals.AddBundleLiteralConstructor
 import chisel3.util._
 import hammer._
+import hpipe.csr._
 
 class PipeWbIO(implicit p: HPipeParameters) extends StageIO {
   val fromMem  = Input(new Mem2WbIO)
   val regWrite = Flipped(new RegFileWritePort)
   val csrWrite = Flipped(new CsrWritePort)
 
-  val csr    = Input(new Csr)
+  val csr    = Input(new Csrs)
   val retire = Output(new RetireInfo)
 }
 
@@ -38,7 +39,7 @@ class PipeWb(implicit val p: HPipeParameters)
   retire.valid      := fromMem.valid
   retire.pc         := fromMem.pc
   retire.inst       := fromMem.inst
-  retire.trap.valid := fromMem.trap.valid || intr
-  retire.trap.cause := Mux(intr, "x8000_0000".U | intrCause, fromMem.trap.cause)
+  retire.trap.valid := fromMem.excp.valid || intr
+  retire.trap.cause := Mux(intr, "x8000_0000".U | intrCause, fromMem.excp.cause)
   retire.ebreak     := fromMem.flags.ebreak
 }

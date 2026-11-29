@@ -5,8 +5,9 @@ import chisel3.util._
 import chisel3.util.experimental.decode._
 import hammer._
 import hpipe.branch._
+import hpipe.csr._
 import hpipe.decode._
-import hpipe.decode.Insts._
+import hpipe.riscv.Insts._
 
 class PcReqInfo(implicit p: HPipeParameters) extends Bundle {
   val pc             = Addr()
@@ -26,7 +27,7 @@ class PipeIfIO(implicit p: HPipeParameters) extends StageIO {
   val stall = Input(Bool())
   val trap  = Input(Bool())
 
-  val csr = Input(new Csr)
+  val csr = Input(new Csrs)
 }
 
 class PipeIf(implicit val p: HPipeParameters)
@@ -140,8 +141,8 @@ class PipeIf(implicit val p: HPipeParameters)
   toId.pc    := instPc
   toId.pred  := instPred
 
-  toId.trap.valid := pc.end(p.PcUnusedWidth).orR
-  toId.trap.cause := 0.U // Pc Misaligned
+  toId.excp.valid := pc.end(p.PcUnusedWidth).orR
+  toId.excp.cause := 0.U // Pc Misaligned
 
   io.busy := !valid
 }

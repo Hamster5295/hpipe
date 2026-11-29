@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util._
 import hammer._
 import hpipe._
+import hpipe.csr._
 
 class PipelineInfo(implicit p: HPipeParameters) extends Bundle {
   val s0If  = new PipeIO
@@ -52,7 +53,7 @@ class RegInfo(implicit p: HPipeParameters) extends Bundle {
 class SimInterface(implicit p: HPipeParameters) extends Bundle {
   val retire = new RetireInfo
   val regs   = Vec(p.XLEN - 1, Word())
-  val csrs   = new Csr
+  val csrs   = new Csrs
 
   val branch     = new Bool
   val branchMiss = new Bool

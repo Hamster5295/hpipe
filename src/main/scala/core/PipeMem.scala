@@ -77,20 +77,20 @@ class PipeMem(implicit val p: HPipeParameters)
   toWb      := fromEx
   toWb.data := data
 
-  toWb.trap.valid :=
-    fromEx.trap.valid ||
+  toWb.excp.valid :=
+    fromEx.excp.valid ||
       (fromEx.flags.load && // Load: misaligned or excp
         (loadMisaligned || (loadDone && io.read.resp.bits.excp))) ||
       (fromEx.flags.store &&
         storeMisaligned) // Store: currently misaligned only
-  toWb.trap.cause := MuxIf(
-    fromEx.trap.valid                       -> fromEx.trap.cause,
+  toWb.excp.cause := MuxIf(
+    fromEx.excp.valid                       -> fromEx.excp.cause,
     (fromEx.flags.load && loadMisaligned)   -> 4.U, // Load address misaligned
     (fromEx.flags.store && storeMisaligned) -> 6.U, // Store address misaligned
 
     // Load access fault
     (fromEx.flags.load && loadDone && io.read.resp.bits.excp) -> 5.U,
-  )(fromEx.trap.cause)
+  )(fromEx.excp.cause)
 
   // Feed forward
   val toId = io.feedForward

@@ -5,14 +5,14 @@ import chisel3.util._
 import hammer._
 
 class InstRealignerInput(implicit p: HPipeParameters) extends Bundle {
-  val inst = Inst()
   val req  = new PcReqInfo
+  val inst = Inst()
 }
 
 class InstRealignerOutput(implicit p: HPipeParameters) extends Bundle {
+  val pc   = Addr()
   val inst = Inst()
   val isC  = Bool()
-  val pc   = Addr()
   val pred = new BranchPredictInfo
 }
 
@@ -47,11 +47,6 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
   val endI       = inst.end(2).andR
   val midI       = inst.span(16, 2).andR
 
-//   assert(
-//     !half || half && isIdle,
-//     "Half signal should only be valid when state === sIdle, as it's expected to appear only when redirection / trap",
-//   )
-
   input.ready      := output.ready
   output.valid     := input.valid
   output.bits.inst := input.bits.inst
@@ -69,9 +64,9 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
 
       input.ready             := output.ready
       output.valid            := input.valid
+      output.bits.pc          := req.pc
       output.bits.inst        := inst
       output.bits.isC         := !endI
-      output.bits.pc          := req.pc
       output.bits.pred.stepPc := req.pc + Mux(output.bits.isC, 2.U, 4.U)
 
       when(input.fire) {
@@ -94,9 +89,9 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
     is(sPartial) {
       input.ready             := false.B
       output.valid            := true.B
+      output.bits.pc          := pc +% 2.U
       output.bits.inst        := buffer.end(16)
       output.bits.isC         := true.B
-      output.bits.pc          := pc +% 2.U
       output.bits.pred        := pred
       output.bits.pred.stepPc := pc +% 4.U // pc + 2 + 2 (must be 2bit)
 
@@ -109,9 +104,9 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
 
       input.ready             := output.ready
       output.valid            := input.valid
+      output.bits.pc          := pc +% 2.U
       output.bits.inst        := inst.end(16) ## buffer
       output.bits.isC         := false.B
-      output.bits.pc          := pc +% 2.U
       output.bits.pred        := pred
       output.bits.pred.stepPc := pc +% 6.U // pc + 2 + 4 (must be 4bit)
 

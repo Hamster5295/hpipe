@@ -1,11 +1,12 @@
 package hpipe.decode
 
-import Insts._
 import chisel3._
 import chisel3.util._
 import chisel3.util.experimental.decode._
 import hammer.UIntExt
 import hpipe._
+import hpipe.riscv.InstCs._
+import hpipe.riscv.Insts._
 
 object RvcInst extends ChiselEnum {
   val C_ADDI4SPN, C_LW, C_SW                            = Value
@@ -162,28 +163,28 @@ class RvcDecompressor(implicit p: HPipeParameters) extends Module {
   // Decode compressed instruction
   val table = TruthTable(
     Seq(
-      InstCs.C_ADDI4SPN -> BitPat(RvcInst.C_ADDI4SPN),
-      InstCs.C_LW       -> BitPat(RvcInst.C_LW),
-      InstCs.C_SW       -> BitPat(RvcInst.C_SW),
-      InstCs.C_ADDI     -> BitPat(RvcInst.C_ADDI),
-      InstCs.C_JAL      -> BitPat(RvcInst.C_JAL),
-      InstCs.C_LI       -> BitPat(RvcInst.C_LI),
-      InstCs.C_LUI      -> BitPat(RvcInst.C_LUI),
-      InstCs.C_SRLI     -> BitPat(RvcInst.C_SRLI),
-      InstCs.C_SRAI     -> BitPat(RvcInst.C_SRAI),
-      InstCs.C_ANDI     -> BitPat(RvcInst.C_ANDI),
-      InstCs.C_SUB      -> BitPat(RvcInst.C_SUB),
-      InstCs.C_XOR      -> BitPat(RvcInst.C_XOR),
-      InstCs.C_OR       -> BitPat(RvcInst.C_OR),
-      InstCs.C_AND      -> BitPat(RvcInst.C_AND),
-      InstCs.C_J        -> BitPat(RvcInst.C_J),
-      InstCs.C_BEQZ     -> BitPat(RvcInst.C_BEQZ),
-      InstCs.C_BNEZ     -> BitPat(RvcInst.C_BNEZ),
-      InstCs.C_SLLI     -> BitPat(RvcInst.C_SLLI),
-      InstCs.C_LWSP     -> BitPat(RvcInst.C_LWSP),
-      InstCs.C_MV       -> BitPat(RvcInst.C_MV),
-      InstCs.C_ADD      -> BitPat(RvcInst.C_ADD),
-      InstCs.C_SWSP     -> BitPat(RvcInst.C_SWSP),
+      C_ADDI4SPN -> BitPat(RvcInst.C_ADDI4SPN),
+      C_LW       -> BitPat(RvcInst.C_LW),
+      C_SW       -> BitPat(RvcInst.C_SW),
+      C_ADDI     -> BitPat(RvcInst.C_ADDI),
+      C_JAL      -> BitPat(RvcInst.C_JAL),
+      C_LI       -> BitPat(RvcInst.C_LI),
+      C_LUI      -> BitPat(RvcInst.C_LUI),
+      C_SRLI     -> BitPat(RvcInst.C_SRLI),
+      C_SRAI     -> BitPat(RvcInst.C_SRAI),
+      C_ANDI     -> BitPat(RvcInst.C_ANDI),
+      C_SUB      -> BitPat(RvcInst.C_SUB),
+      C_XOR      -> BitPat(RvcInst.C_XOR),
+      C_OR       -> BitPat(RvcInst.C_OR),
+      C_AND      -> BitPat(RvcInst.C_AND),
+      C_J        -> BitPat(RvcInst.C_J),
+      C_BEQZ     -> BitPat(RvcInst.C_BEQZ),
+      C_BNEZ     -> BitPat(RvcInst.C_BNEZ),
+      C_SLLI     -> BitPat(RvcInst.C_SLLI),
+      C_LWSP     -> BitPat(RvcInst.C_LWSP),
+      C_MV       -> BitPat(RvcInst.C_MV),
+      C_ADD      -> BitPat(RvcInst.C_ADD),
+      C_SWSP     -> BitPat(RvcInst.C_SWSP),
     ),
     BitPat(RvcInst.C_INVALID),
   )

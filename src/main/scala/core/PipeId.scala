@@ -4,8 +4,8 @@ import chisel3._
 import chisel3.util._
 import hammer._
 import hpipe.decode._
-import hpipe.decode.Insts._
-import hpipe.decode.InstType._
+import hpipe.riscv.Insts._
+import hpipe.riscv.InstType._
 
 class PipeIdIO(implicit p: HPipeParameters) extends StageIO {
   val fromIf = Input(new If2IdIO)
@@ -58,16 +58,16 @@ class PipeId(implicit val p: HPipeParameters)
   toSg.csrAddr := Mux(decoded.flags.mret, CsrAddr.MSTATUS, inst.head(12))
 
   // Exception
-  val excp = toSg.trap
+  val excp = toSg.excp
 
   val ecall       = decoded.flags.ecall
   val invalidInst = !decoded.valid
   val hasExcp     = ecall || invalidInst
 
-  excp.valid := fromIf.trap.valid || hasExcp
+  excp.valid := fromIf.excp.valid || hasExcp
   excp.cause := Mux(
-    fromIf.trap.valid,
-    fromIf.trap.cause,
+    fromIf.excp.valid,
+    fromIf.excp.cause,
     Mux1H(Seq(ecall -> 13.U, invalidInst -> 2.U, !hasExcp -> 0.U)),
   )
 

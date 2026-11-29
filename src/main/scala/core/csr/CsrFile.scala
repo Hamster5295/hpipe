@@ -1,78 +1,10 @@
-package hpipe
+package hpipe.csr
 
 import chisel3._
 import chisel3.experimental.BundleLiterals.AddBundleLiteralConstructor
 import chisel3.util._
 import hammer._
-import hpipe.CsrAddr._
-
-object CsrMode extends Enumeration {
-  val RO, RW = Value
-}
-import CsrMode._
-
-case class CsrModel(
-    addr:  UInt,
-    mode:  CsrMode.Value,
-    data:  UInt,
-    reset: UInt = 0.U,
-    read:  UInt => UInt = i => i,
-    write: UInt => UInt = i => i,
-)
-
-class Csr(implicit p: HPipeParameters) extends Bundle {
-
-  val mstatus = Word()
-  val mie     = Word()
-  val mtvec   = Word()
-
-  val mepc   = Word()
-  val mcause = Word()
-  val mtval  = Word()
-  val mip    = Word()
-
-  val cycle  = Word()
-  val cycleh = Word()
-
-  val instret  = Word()
-  val instreth = Word()
-
-  private val csrList = Seq(
-// format: off
-    CsrModel(MSTATUS, RW, mstatus, reset = "b1000".U),
-    CsrModel(MIE,     RW, mie,     write = _ & "x888".U),
-    CsrModel(MTVEC,   RW, mtvec,   write = _.head(p.PcUsedWidth) ## 0.U(p.PcUnusedWidth.W)),
-    CsrModel(MEPC,    RW, mepc,    write = _.head(p.PcUsedWidth) ## 0.U(p.PcUnusedWidth.W)),
-    CsrModel(MCAUSE,  RW, mcause),
-    CsrModel(MTVAL,   RW, mtval),
-    CsrModel(MIP,     RO, mip),
-
-    CsrModel(CYCLE,    RO, cycle),
-    CsrModel(INSTRET,  RO, instret),
-    CsrModel(CYCLEH,   RO, cycleh),
-    CsrModel(INSTRETH, RO, instreth),
-// format: on
-  )
-
-  def reset(signal: Bool) = when(signal)(csrList.map(c => c.data := c.reset))
-
-  def read(port: CsrReadPort): Unit =
-    csrList.map(model =>
-      when(port.addr === model.addr)(port.data := model.read(model.data)),
-    )
-
-  def write(port: CsrWritePort): Unit =
-    csrList.map(model =>
-      if (model.mode == RW)
-        when(port.addr === model.addr)(model.data := port.data),
-    )
-
-  def transform(port: CsrTransformPort): Unit =
-    csrList.map(model =>
-      if (model.mode == RW)
-        when(port.addr === model.addr)(port.result := model.write(port.data)),
-    )
-}
+import hpipe._
 
 class CsrReadPort(implicit p: HPipeParameters) extends Bundle {
   val addr = Input(CsrAddr())
@@ -97,7 +29,7 @@ class CsrFileIO(implicit val p: HPipeParameters) extends Bundle {
 
   val interrupt = Input(new InterruptSource)
 
-  val csrs = Output(new Csr)
+  val csrs = Output(new Csrs)
 
   // CSR Specific
   val retire = Input(new RetireInfo)
@@ -106,7 +38,7 @@ class CsrFileIO(implicit val p: HPipeParameters) extends Bundle {
 class CsrFile(implicit val p: HPipeParameters) extends Module {
   val io = IO(new CsrFileIO)
 
-  val csr = RegZero(new Csr)
+  val csr = RegZero(new Csrs)
   csr.reset(reset.asBool)
 
   io.reads.map(i => i.data := 0.U)
