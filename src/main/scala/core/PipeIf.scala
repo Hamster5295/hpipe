@@ -7,6 +7,7 @@ import hammer._
 import hpipe.branch._
 import hpipe.csr._
 import hpipe.decode._
+import hpipe.riscv.ExcpCode._
 import hpipe.riscv.Insts._
 
 class PcReqInfo(implicit p: HPipeParameters) extends Bundle {
@@ -64,7 +65,7 @@ class PipeIf(implicit val p: HPipeParameters)
   pc := MuxIf(
     io.trap              -> io.csr.mtvec,
     branch.bits.redirect -> branch.bits.target,
-    (stall || !req.fire) -> pc,
+    !req.fire            -> pc,
     brTake               -> pred.io.read.target,
   )(stepPc)
 
@@ -80,7 +81,7 @@ class PipeIf(implicit val p: HPipeParameters)
   reqEpoch := nextReqEpoch
 
   val realignReady = WireZero(Bool())
-  req.valid     := (!sent || resp.fire) && !flush
+  req.valid     := (!sent || resp.fire) && !flush && realignReady
   req.bits.addr := align4(pc)
 
   val inflight = RegZero(new PcReqInfo)
@@ -141,8 +142,12 @@ class PipeIf(implicit val p: HPipeParameters)
   toId.pc    := instPc
   toId.pred  := instPred
 
-  toId.excp.valid := pc.end(p.PcUnusedWidth).orR
-  toId.excp.cause := 0.U // Pc Misaligned
+  toId.excp.valid := instPc.end(p.PcUnusedWidth).orR || resp.bits.excp
+  toId.excp.cause := Mux(
+    resp.bits.excp,
+    InstAccessFault.asUInt,
+    InstMisaligned.asUInt,
+  )
 
   io.busy := !valid
 }
