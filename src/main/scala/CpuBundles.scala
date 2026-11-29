@@ -272,15 +272,24 @@ object CsrAddr {
   def apply() = UInt(12.W) // 12 is specified by Manual
 
   val MSTATUS = "x300".U
-  val MIE     = "x304".U
-  val MTVEC   = "x305".U
-  val MEPC    = "x341".U
-  val MCAUSE  = "x342".U
-  val MTVAL   = "x343".U
-  val MIP     = "x344".U
+  val MISA    = "x301".U
+
+  val MIE   = "x304".U
+  val MTVEC = "x305".U
+
+  val MSCRATCH = "x340".U
+  val MEPC     = "x341".U
+  val MCAUSE   = "x342".U
+  val MTVAL    = "x343".U
+  val MIP      = "x344".U
 
   val CYCLE    = "xC00".U
   val INSTRET  = "xC02".U
   val CYCLEH   = "xC80".U
   val INSTRETH = "xC82".U
+
+  val MVENDORID = "xF11".U
+  val MARCHID   = "xF12".U
+  val MIMPID    = "xF13".U
+  val MHARTID   = "xF14".U
 }
