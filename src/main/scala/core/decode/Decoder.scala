@@ -137,10 +137,10 @@ class Decoder(implicit p: HPipeParameters) extends Module {
     // Zicsr
     InstInfo(CSRRW,  Csr, Src1.Reg,  Src2.None, csr = true),
     InstInfo(CSRRS,  Csr, Src1.Reg,  Src2.None, csr = true),
-    InstInfo(CSRRC,  Csr, Src1.None, Src2.None, csr = true),
+    InstInfo(CSRRC,  Csr, Src1.Reg,  Src2.None, csr = true),
     InstInfo(CSRRWI, Csr, Src1.Imm,  Src2.None, csr = true),
     InstInfo(CSRRSI, Csr, Src1.Imm,  Src2.None, csr = true),
-    InstInfo(CSRRCI, Csr, Src1.None, Src2.None, csr = true),
+    InstInfo(CSRRCI, Csr, Src1.Imm,  Src2.None, csr = true),
 
     // format: on
   )

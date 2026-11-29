@@ -8,6 +8,7 @@ import hpipe.arith._
 import hpipe.csr._
 import hpipe.riscv.AluOp
 import hpipe.riscv.AluOp._
+import hpipe.riscv.CsrOp._
 
 class PipeExIO(implicit p: HPipeParameters) extends StageIO {
   val fromSg = Input(new Sg2ExIO)
@@ -54,8 +55,8 @@ class PipeEx(implicit val p: HPipeParameters)
   // csr
   val csrTr   = io.csrTransform
   val csrData = MuxIf(
-    fromSg.flags.mret -> ("b1_1000_1000".U ## fromSg.csrSrc(7) ## "b000".U),
-    (fromSg.funct === "b010".U) -> (fromSg.src1 | fromSg.csrSrc),
+    (fromSg.funct.end(2) === Rs.asUInt) -> (fromSg.src1 | fromSg.csrSrc),
+    (fromSg.funct.end(2) === Rc.asUInt) -> ((~fromSg.src1) & fromSg.csrSrc),
   )(fromSg.src1)
 
   csrTr.addr := fromSg.csrAddr
