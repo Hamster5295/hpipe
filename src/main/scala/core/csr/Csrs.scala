@@ -40,9 +40,9 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
 
   private val csrList = Seq(
 // format: off
-    CsrModel(MSTATUS, RW, mstatus, reset = "b1000".U),
+    CsrModel(MSTATUS, RW, mstatus, write = _ | ("b11".U(2.W) << 11), reset = "b1_1000_0000_1000".U),
     CsrModel(MIE,     RW, mie,     write = _ & "x888".U),
-    CsrModel(MTVEC,   RW, mtvec,   write = _.head(p.PcUsedWidth) ## 0.U(p.PcUnusedWidth.W)),
+    CsrModel(MTVEC,   RW, mtvec,   write = _.head(p.AddrWidth - 2) ## 0.U(2.W)),
     CsrModel(MEPC,    RW, mepc,    write = _.head(p.PcUsedWidth) ## 0.U(p.PcUnusedWidth.W)),
     CsrModel(MCAUSE,  RW, mcause),
     CsrModel(MTVAL,   RW, mtval),
@@ -65,7 +65,7 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
   def write(port: CsrWritePort): Unit =
     csrList.map(model =>
       if (model.mode == RW)
-        when(port.addr === model.addr)(model.data := port.data),
+        when(port.addr === model.addr)(model.data := model.write(port.data)),
     )
 
   def transform(port: CsrTransformPort): Unit =

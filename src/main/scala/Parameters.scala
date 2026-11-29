@@ -37,7 +37,7 @@ case class HPipeParameters(
   val DataWidth = XLEN
 
   val PcUnusedWidth = if (ExtC) 1 else 2
-  val PcUsedWidth   = XLEN - PcUnusedWidth
+  val PcUsedWidth   = AddrWidth - PcUnusedWidth
 
   val CacheWidth = BusWidth // to simplify implementions
 
