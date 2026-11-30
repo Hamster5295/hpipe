@@ -72,7 +72,7 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
 // format: on
   )
 
-  def reset(signal: Bool) = when(signal)(csrList.map(c => c.data := c.reset))
+  def reset() = csrList.map(c => c.data := c.reset)
 
   def read(port: CsrReadPort): Unit =
     csrList.map(model =>

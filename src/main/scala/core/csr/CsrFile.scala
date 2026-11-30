@@ -38,7 +38,7 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
   val io = IO(new CsrFileIO)
 
   val csr = RegZero(new Csrs)
-  csr.reset(reset.asBool)
+  csr.reset()
 
   io.reads.map(i => i.data := 0.U)
   io.transforms.map(i => i.result := i.data)
