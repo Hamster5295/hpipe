@@ -37,8 +37,7 @@ class CsrFileIO(implicit val p: HPipeParameters) extends Bundle {
 class CsrFile(implicit val p: HPipeParameters) extends Module {
   val io = IO(new CsrFileIO)
 
-  val csr = RegZero(new Csrs)
-  csr.reset()
+  val csr = Reg(new Csrs) // No RegInit here as it forces reset values
 
   io.reads.map(i => i.data := 0.U)
   io.transforms.map(i => i.result := i.data)
@@ -82,4 +81,6 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
   val instretLong = (csr.instreth ## csr.instret) +% 1.U
   csr.instret  := Mux(io.retire.normalValid, instretLong.end(32), csr.instret)
   csr.instreth := Mux(io.retire.normalValid, instretLong.head(32), csr.instreth)
+
+  csr.reset(reset)
 }
