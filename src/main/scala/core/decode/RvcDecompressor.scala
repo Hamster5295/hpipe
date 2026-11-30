@@ -190,7 +190,24 @@ class RvcDecompressor(implicit p: HPipeParameters) extends Module {
   )
   val decoded = decoder(in, table)
 
-  io.out := MuxLookup(decoded, 0.U(32.W))(
+  // RV32C reserves shamt[5] = 1 for custom extensions
+  val shamtIllegal = if (p.XLEN == 32) in(12) else false.B
+
+  // Reserved encodings must raise an illegal instruction
+  val illegal = MuxLookup(decoded, false.B)(
+    Seq(
+      RvcInst.C_ADDI4SPN.asUInt -> (addi4spnImm === 0.U),
+      RvcInst.C_LUI.asUInt      ->
+        Mux(rd === x2, addi16spImm === 0.U, luiImm === 0.U),
+      RvcInst.C_LWSP.asUInt -> (rd === x0),
+      RvcInst.C_MV.asUInt   -> (rs2 === x0 && rs1 === x0), // C.JR x0
+      RvcInst.C_SLLI.asUInt -> shamtIllegal,
+      RvcInst.C_SRLI.asUInt -> shamtIllegal,
+      RvcInst.C_SRAI.asUInt -> shamtIllegal,
+    ),
+  )
+
+  val expanded = MuxLookup(decoded, 0.U(32.W))(
     Seq(
       RvcInst.C_ADDI4SPN.asUInt -> instAddi4spn,
       RvcInst.C_LW.asUInt       -> instLw,
@@ -216,4 +233,6 @@ class RvcDecompressor(implicit p: HPipeParameters) extends Module {
       RvcInst.C_SWSP.asUInt     -> instSwsp,
     ),
   )
+
+  io.out := Mux(illegal, 0.U(32.W), expanded)
 }
