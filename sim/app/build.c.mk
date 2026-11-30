@@ -11,9 +11,18 @@ READELF   = $(CROSS_COMPILE)readelf
 
 include ../sim.mk
 
-SRCS += $(shell find ../common -name "*.[cS]")
+COMMON_SRCS := $(shell find $(COMMON_DIR) -name "*.[cS]")
+SRCS        += $(COMMON_SRCS)
 
-OBJS      = $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(basename $(SRCS))))
+COMMON_DIR  := ../common
+COMMON_OBJ_DIR = $(BUILD_DIR)/common
+
+APP_SRCS       = $(filter-out $(COMMON_SRCS),$(SRCS))
+APP_OBJS       = $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(basename $(APP_SRCS))))
+COMMON_OBJS    = $(addprefix $(COMMON_OBJ_DIR)/, $(addsuffix .o, $(notdir $(basename $(COMMON_SRCS)))))
+
+OBJS      = $(APP_OBJS) $(COMMON_OBJS)
+DEPS      = $(OBJS:.o=.d)
 LINKAGE   = $(OBJS)
 LDSCRIPTS += ../linker.ld
 
@@ -60,6 +69,15 @@ $(OBJ_DIR)/%.o: %.S
 	@mkdir -p $(dir $@) && echo + AS $<
 	@$(AS) $(ASFLAGS) -c -o $@ $(realpath $<)
 
+### Rule (compile): shared common sources -> `$(COMMON_OBJ_DIR)/*.o`
+$(COMMON_OBJ_DIR)/%.o: $(COMMON_DIR)/%.c
+	@mkdir -p $(dir $@) && echo + CC $<
+	@$(CC) -std=gnu11 $(CFLAGS) -c -o $@ $(realpath $<)
+
+$(COMMON_OBJ_DIR)/%.o: $(COMMON_DIR)/%.S
+	@mkdir -p $(dir $@) && echo + AS $<
+	@$(AS) $(ASFLAGS) -c -o $@ $(realpath $<)
+
 ### Rule (link): objects (`*.o`) and libraries (`*.a`) -> `IMAGE.elf`, the final ELF binary to be packed into image (ld)
 $(IMAGE).elf: $(LINKAGE) $(LDSCRIPTS)
 	@echo + LD $(IMAGE).elf
@@ -69,3 +87,5 @@ $(IMAGE).elf: $(LINKAGE) $(LDSCRIPTS)
 	@$(OBJCOPY) -S -O binary $(IMAGE).elf $(IMAGE).bin
 
 image:: $(IMAGE).elf
+
+-include $(DEPS)
