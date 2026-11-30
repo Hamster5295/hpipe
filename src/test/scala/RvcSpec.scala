@@ -58,4 +58,53 @@ class RvcSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst {
         if (failures.nonEmpty) fail(failures.mkString("\n"))
       }
     }
+
+  // Reserved encodings per the C spec: the decompressor must emit an
+  // invalid instruction word (0), which the main decoder rejects.
+  val illegalCases = Seq(
+    "C.ADDI4SPN nzuimm=0" -> 0x0000,
+    "C.LWSP rd=x0"        -> 0x4002,
+    "C.JR rs1=x0"         -> 0x8002,
+    "C.LUI nzimm=0"       -> 0x6001,
+    "C.ADDI16SP nzimm=0"  -> 0x6101,
+    "C.SLLI shamt=32"     -> 0x1002,
+    "C.SRLI shamt=32"     -> 0x9001,
+    "C.SRAI shamt=32"     -> 0x9401,
+  )
+
+  // HINTs are architecturally no-ops and must not be rejected
+  val hintCases = Seq(
+    "C.ADDI rd=x0" -> (0x0005 -> 0x00100013L),
+    "C.LI rd=x0"   -> (0x4005 -> 0x00100013L),
+    "C.LUI rd=x0"  -> (0x6005 -> 0x00001037L),
+    "C.MV rd=x0"   -> (0x8006 -> 0x00100033L),
+  )
+
+  "RvcDecompressor should reject reserved RV32C encodings" in
+    simulate(new RvcDecompressor()(HPipeParameters())) { dut =>
+      Test("reserved", dut) { dut =>
+        val failures = illegalCases.flatMap { case (name, comp) =>
+          dut.io.in.poke(comp.U)
+          val obs = dut.io.out.peek().litValue
+          Option.when(obs != 0) {
+            f"$name: 0x$comp%04x -> 0x$obs%08x (expected illegal)"
+          }
+        }
+        if (failures.nonEmpty) fail(failures.mkString("\n"))
+      }
+    }
+
+  "RvcDecompressor should keep HINTs legal" in
+    simulate(new RvcDecompressor()(HPipeParameters())) { dut =>
+      Test("hints", dut) { dut =>
+        val failures = hintCases.flatMap { case (name, (comp, exp)) =>
+          dut.io.in.poke(comp.U)
+          val obs = dut.io.out.peek().litValue
+          Option.when(obs != BigInt(exp)) {
+            f"$name: 0x$comp%04x -> 0x$obs%08x (expected 0x$exp%08x)"
+          }
+        }
+        if (failures.nonEmpty) fail(failures.mkString("\n"))
+      }
+    }
 }
