@@ -64,7 +64,7 @@ $(OBJ_DIR)/%.o: %.S
 $(IMAGE).elf: $(LINKAGE) $(LDSCRIPTS)
 	@echo + LD $(IMAGE).elf
 	@$(LD) $(LDFLAGS) -o $@ --start-group $(LINKAGE) -lgcc --end-group -M=$(IMAGE).map
-	@$(OBJDUMP) -d $(IMAGE).elf > $(IMAGE).txt
+	@$(OBJDUMP) -d $(IMAGE).elf > $(IMAGE).dump
 	@echo + OBJCOPY $(IMAGE).bin
 	@$(OBJCOPY) -S -O binary $(IMAGE).elf $(IMAGE).bin
 
