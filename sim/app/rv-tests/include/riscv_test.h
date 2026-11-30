@@ -199,14 +199,16 @@ main:
 // Pass/Fail Macro
 //-----------------------------------------------------------------------
 
-#define RVTEST_PASS                                                     \
-        li a0, 0;                                                       \
-        ebreak
+#define RVTEST_PASS                                                            \
+  li a0, 0;                                                                    \
+  li t0, 0xf0000000;                                                           \
+  sb a0, 0(t0)
+#define RVTEST_FAIL                                                            \
+  li a0, 1;                                                                    \
+  li t0, 0xf0000000;                                                           \
+  sb a0, 0(t0)
 
 #define TESTNUM gp
-#define RVTEST_FAIL                                                     \
-        li a0, 1;                                                       \
-        ebreak
 
 //-----------------------------------------------------------------------
 // Data Section Macro
