@@ -1,4 +1,5 @@
 #include "common.h"
+#include "intrinsic.h"
 #include "hprintf.h"
 
 int main() {
