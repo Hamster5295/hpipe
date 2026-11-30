@@ -36,6 +36,7 @@ VHPipe *cpu;
 bool inited = false;
 
 // Return Value
+bool trapped = false;
 int ret = 0;
 
 // Performances
@@ -133,19 +134,6 @@ bool step(int n) {
   return true;
 }
 
-bool try_trap() {
-  if (cpu->io_sim_retire_ebreak) {
-    if (cpu->io_sim_regs_9) {
-      ret = 1;
-      ERR("Simulation FAILED at 0x%08X", cpu->io_sim_retire_pc);
-    } else
-      INFO(ANSI_FG_GREEN "Simulation PASSED at 0x%08X" ANSI_NONE,
-           cpu->io_sim_retire_pc);
-    return true;
-  }
-  return false;
-}
-
 VHPipe *emu_cpu() { return cpu; }
 
 void emu_run(char *file) {
@@ -181,7 +169,7 @@ void emu_run(char *file) {
       break;
     }
 
-    if (try_trap())
+    if (trapped)
       break;
 
     if (diff_enabled()) {
@@ -256,7 +244,18 @@ int emu_get_cycles() { return cycles; }
 
 bool emu_step(int n) { return step(n); }
 
-bool emu_try_trap() { return try_trap(); }
+void emu_trap(int code) {
+  ret = code;
+  trapped = true;
+
+  if (code) {
+    ERR("Simulation FAILED at 0x%08X", cpu->io_sim_retire_pc);
+  } else
+    INFO(ANSI_FG_GREEN "Simulation PASSED at 0x%08X" ANSI_NONE,
+         cpu->io_sim_retire_pc);
+}
+
+bool emu_is_trapped() { return trapped; }
 
 bool emu_get_halt() { return halted; }
 

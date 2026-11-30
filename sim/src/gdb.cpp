@@ -23,7 +23,7 @@ gdb_action_t gdb_cont(void *args) {
     if (emu_get_halt())
       break;
 
-    if (emu_try_trap())
+    if (emu_is_trapped())
       return ACT_SHUTDOWN;
 
     if (emu_cpu()->io_sim_retire_valid) {

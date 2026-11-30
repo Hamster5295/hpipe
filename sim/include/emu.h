@@ -48,7 +48,8 @@ int emu_cleanup();
 int emu_get_cycles();
 
 bool emu_step(int n);
-bool emu_try_trap();
+void emu_trap(int result);
+bool emu_is_trapped();
 void emu_set_halt(bool halt);
 bool emu_get_halt();
 
