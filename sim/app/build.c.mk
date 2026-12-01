@@ -15,10 +15,11 @@ COMMON_DIR  := ../common
 COMMON_SRCS := $(shell find $(COMMON_DIR) -name "*.[cS]")
 SRCS        += $(COMMON_SRCS)
 
-# Common sources are compiled into a per-app directory so that their object
-# paths stay short and relative; the targets recorded in the generated .d files
-# then match the targets make builds, which keeps -include $(DEPS) working.
-COMMON_OBJ_DIR := $(OBJ_DIR)/common
+# Objects built from the shared common sources live in one fixed directory so
+# that every app reuses them. The path is relative with no "..", which keeps the
+# target recorded in the generated .d files identical for every app, so
+# -include $(DEPS) always matches.
+COMMON_OBJ_DIR := $(BUILD_DIR)/common
 
 APP_SRCS    := $(filter-out $(COMMON_SRCS),$(SRCS))
 APP_OBJS    := $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(basename $(APP_SRCS))))
