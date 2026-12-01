@@ -105,7 +105,8 @@ class PipeMem(implicit val p: HPipeParameters)
   toId.gpr.bits.data := data
   toId.gpr.bits.isLd := fromEx.flags.load
 
-  toId.csr.valid     := fromEx.valid && fromEx.flags.csr && fromEx.csrAddr.orR
+  toId.csr.valid :=
+    fromEx.valid && fromEx.flags.csr && fromEx.csrAddr.orR && fromEx.csrImpl
   toId.csr.bits.addr := fromEx.csrAddr
   toId.csr.bits.data := fromEx.csrData
 

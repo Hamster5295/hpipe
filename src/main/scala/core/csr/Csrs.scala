@@ -83,12 +83,14 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
   def write(port: CsrWritePort): Unit =
     csrList.map(model =>
       if (model.mode == RW)
-        when(port.addr === model.addr)(model.data := model.write(port.data)),
+        when(port.addr === model.addr)(model.data := port.data),
     )
 
-  def transform(port: CsrTransformPort): Unit =
+  def transform(port: CsrTransformPort): Unit = {
+    port.implemented := port.addr.in(csrList.map(_.addr): _*)
     csrList.map(model =>
       if (model.mode == RW)
         when(port.addr === model.addr)(port.result := model.write(port.data)),
     )
+  }
 }

@@ -16,9 +16,10 @@ class CsrWritePort(implicit p: HPipeParameters) extends Bundle {
 }
 
 class CsrTransformPort(implicit p: HPipeParameters) extends Bundle {
-  val addr   = Input(CsrAddr())
-  val data   = Input(Word())
-  val result = Output(Word())
+  val addr        = Input(CsrAddr())
+  val data        = Input(Word())
+  val result      = Output(Word())
+  val implemented = Output(Bool())
 }
 
 class CsrFileIO(implicit val p: HPipeParameters) extends Bundle {

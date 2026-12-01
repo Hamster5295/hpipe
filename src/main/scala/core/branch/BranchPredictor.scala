@@ -49,7 +49,7 @@ class BranchPredictor(implicit p: HPipeParameters) extends Module {
             flags.isUncond)
 
       io.read.target := MuxIf(
-        flags.isRet -> ras.io.target.bits,
+        (flags.isRet && ras.io.target.valid) -> ras.io.target.bits,
       )(btb.io.target)
 
       io.read.pcInMiddle := btb.io.meta.pcInMiddle

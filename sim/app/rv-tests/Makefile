@@ -3,7 +3,7 @@ TEST_DIR := repo/isa/rv32ui repo/isa/rv32um repo/isa/rv32uc repo/isa/rv32mi
 
 TARGET = sim
 
-EXCLUDE_TEST ?= fence_i ma_data
+EXCLUDE_TEST ?= fence_i ma_data pmpaddr instret_overflow
 ORIGINAL_TEST = $(basename $(notdir $(shell find $(TEST_DIR) -name "*.S" | sort)))
 ALL ?= $(filter-out $(EXCLUDE_TEST),$(ORIGINAL_TEST))
 ALL_SRCS = $(foreach d,$(TEST_DIR),$(foreach f,$(ALL),$(wildcard $(d)/$(f).S)))

@@ -199,9 +199,11 @@ class Sg2ExIO(implicit p: HPipeParameters) extends PipeIO {
 class Ex2MemIO(implicit p: HPipeParameters) extends PipeIO {
   val rd = XRegAddr()
 
-  val funct   = UInt(3.W)
-  val data    = Word()
-  val addr    = Addr()
+  val funct = UInt(3.W)
+  val data  = Word()
+  val addr  = Addr()
+
+  val csrImpl = Bool()
   val csrAddr = CsrAddr()
   val csrData = Word()
 

@@ -180,13 +180,26 @@
 
 #define INTERRUPT_HANDLER j other_exception /* No interrupts should occur */
 
-#define RVTEST_CODE_BEGIN                                               \
-        .section .text.init;                                            \
-        .align  6;                                                      \
-        .weak stvec_handler;                                            \
-        .weak mtvec_handler;                                            \
-        .globl main;                                                    \
-main:                                                                 
+#define RVTEST_CODE_BEGIN                                                      \
+  .section .text.init;                                                         \
+  .align 6;                                                                    \
+  .weak stvec_handler;                                                         \
+  .weak mtvec_handler;                                                         \
+  .globl main;                                                                 \
+  main:                                                                        \
+  la t0, trap_vector;                                                          \
+  csrw mtvec, t0;                                                              \
+  j rvtest_entry;                                                              \
+  .align 2;                                                                    \
+  trap_vector:                                                                 \
+  la t5, mtvec_handler;                                                        \
+  beqz t5, 1f;                                                                 \
+  jr t5;                                                                       \
+  1 : li a0, 1;                                                                \
+  li t0, 0xf0000000;                                                           \
+  sb a0, 0(t0);                                                                \
+  2 : j 2b;                                                                    \
+  rvtest_entry:
 
 //-----------------------------------------------------------------------
 // End Macro

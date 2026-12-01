@@ -117,14 +117,16 @@ class PipeEx(implicit val p: HPipeParameters)
 
   // To Mem
   val toMem = io.toMem
-  toMem.valid   := fromSg.valid
-  toMem.pc      := fromSg.pc
-  toMem.inst    := fromSg.inst
-  toMem.rd      := fromSg.rdAddr
-  toMem.funct   := fromSg.funct
-  toMem.data    := result
-  toMem.addr    := addr
-  toMem.flags   := fromSg.flags
+  toMem.valid := fromSg.valid
+  toMem.pc    := fromSg.pc
+  toMem.inst  := fromSg.inst
+  toMem.rd    := fromSg.rdAddr
+  toMem.funct := fromSg.funct
+  toMem.data  := result
+  toMem.addr  := addr
+  toMem.flags := fromSg.flags
+
+  toMem.csrImpl := csrTr.implemented
   toMem.csrAddr := fromSg.csrAddr
   toMem.csrData := csrResult
 
@@ -135,7 +137,8 @@ class PipeEx(implicit val p: HPipeParameters)
   toId.gpr.bits.data := result
   toId.gpr.bits.isLd := fromSg.flags.load
 
-  toId.csr.valid     := fromSg.valid && fromSg.flags.csr && fromSg.csrAddr.orR
+  toId.csr.valid :=
+    fromSg.valid && fromSg.flags.csr && fromSg.csrAddr.orR && csrTr.implemented
   toId.csr.bits.addr := fromSg.csrAddr
   toId.csr.bits.data := csrResult
 

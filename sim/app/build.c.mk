@@ -11,15 +11,18 @@ READELF   = $(CROSS_COMPILE)readelf
 
 include ../sim.mk
 
+COMMON_DIR  := ../common
 COMMON_SRCS := $(shell find $(COMMON_DIR) -name "*.[cS]")
 SRCS        += $(COMMON_SRCS)
 
-COMMON_DIR  := ../common
-COMMON_OBJ_DIR = $(BUILD_DIR)/common
+# Common sources are compiled into a per-app directory so that their object
+# paths stay short and relative; the targets recorded in the generated .d files
+# then match the targets make builds, which keeps -include $(DEPS) working.
+COMMON_OBJ_DIR := $(OBJ_DIR)/common
 
-APP_SRCS       = $(filter-out $(COMMON_SRCS),$(SRCS))
-APP_OBJS       = $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(basename $(APP_SRCS))))
-COMMON_OBJS    = $(addprefix $(COMMON_OBJ_DIR)/, $(addsuffix .o, $(notdir $(basename $(COMMON_SRCS)))))
+APP_SRCS    := $(filter-out $(COMMON_SRCS),$(SRCS))
+APP_OBJS    := $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(basename $(APP_SRCS))))
+COMMON_OBJS := $(addprefix $(COMMON_OBJ_DIR)/, $(addsuffix .o, $(notdir $(basename $(COMMON_SRCS)))))
 
 OBJS      = $(APP_OBJS) $(COMMON_OBJS)
 DEPS      = $(OBJS:.o=.d)

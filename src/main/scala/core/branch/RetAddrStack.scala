@@ -29,7 +29,7 @@ class RetAddrStack(implicit val p: HPipeParameters) extends Module
   def isFull  = ptr === (config.Depth - 1).U
 
   val stackTop = ptr -% 1.U
-  io.target.valid := ptr =/= 0.U
+  io.target.valid := !isEmpty
   io.target.bits  := stack(stackTop)
 
   // Write
