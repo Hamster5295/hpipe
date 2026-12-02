@@ -83,7 +83,7 @@ class PipeIf(implicit val p: HPipeParameters)
   reqEpoch := nextReqEpoch
 
   val realignReady = WireZero(Bool())
-  req.valid     := (!sent || resp.fire) && !flush && realignReady
+  req.valid     := (!sent || resp.fire) && realignReady
   req.bits.addr := align4(pc)
 
   val inflight = RegZero(new PcReqInfo)
