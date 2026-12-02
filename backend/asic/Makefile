@@ -10,6 +10,7 @@ REPORT_DIR = report
 STA ?= sta
 CLK_FREQ_MHZ ?= 300
 CLK_PORT_NAME ?= clock
+CLK_IO_PCT ?= 0.2
 
 VSRCS = $(shell find rtl -name "*.sv")
 NETLIST = $(SYN_DIR)/$(TOP).netlist.v
@@ -30,6 +31,7 @@ sta: $(NETLIST)
 	@TOP=$(TOP) PDK=$(PDK) PDK_DIR=$(PDK_DIR) \
 		NETLIST=$(abspath $(NETLIST)) REPORT_DIR=$(abspath $(REPORT_DIR)) \
 		CLK_FREQ_MHZ=$(CLK_FREQ_MHZ) CLK_PORT_NAME=$(CLK_PORT_NAME) \
+		CLK_IO_PCT=$(CLK_IO_PCT) \
 		$(STA) -no_init -no_splash -exit script/sta.tcl
 
 all: syn sta

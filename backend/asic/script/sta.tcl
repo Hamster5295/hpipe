@@ -60,9 +60,6 @@ link_design $DESIGN
 #   default.sdc creates the core clock and defines clk_io_pct.
 #===========================================================
 source $PROJ_HOME/script/default.sdc
-if {[info exists env(CLK_IO_PCT)]} {
-  set clk_io_pct $::env(CLK_IO_PCT)
-}
 
 set CLK_PERIOD_NS [expr {1000.0 / $CLK_FREQ_MHZ}]
 set io_delay     [expr {$CLK_PERIOD_NS * $clk_io_pct}]
