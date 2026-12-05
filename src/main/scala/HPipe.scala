@@ -36,7 +36,7 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   // Ports
   pipeIf.io.inst <> io.inst
   pipeMem.io.read <> io.read
-  pipeMem.io.write <> io.write
+  pipeWb.io.write <> io.write
 
   // RegFile
   pipeSg.io.rs1Read <> regFile.io.reads(0)
@@ -64,8 +64,9 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   val redirect = branch.bits.redirect
 
   // Stall
-  pipeIf.io.stall := pipeBusyMask.end(5).orR
-  pipeEx.io.stall := pipeMem.io.busy || pipeWb.io.busy
+  pipeIf.io.stall  := pipeBusyMask.end(5).orR
+  pipeEx.io.stall  := pipeMem.io.busy || pipeWb.io.busy
+  pipeMem.io.stall := pipeWb.io.busy
 
   // Trap
   val trap = pipeWb.io.retire.trapValid

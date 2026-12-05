@@ -117,23 +117,29 @@ class WriteReq(addrWidth: Int, dataWidth: Int) extends Bundle {
   val mask = UInt((dataWidth / 8).W)
 }
 
+class WriteResp extends Bundle {
+  val excp = Bool()
+}
+
 class ReadPort(addrWidth: Int, dataWidth: Int) extends Bundle {
   val req  = Decoupled(new ReadReq(addrWidth))
   val resp = Flipped(Decoupled(new ReadResp(dataWidth)))
 }
 
 class WritePort(addrWidth: Int, dataWidth: Int) extends Bundle {
-  val req = Decoupled(new WriteReq(addrWidth, dataWidth))
+  val req  = Decoupled(new WriteReq(addrWidth, dataWidth))
+  val resp = Flipped(Decoupled(new WriteResp))
 }
 
-class CoreReadPort(implicit p: HPipeParameters) extends ReadPort(p.XLEN, p.XLEN)
+class CoreReadPort(implicit p: HPipeParameters)
+    extends ReadPort(p.AddrWidth, p.XLEN)
 class CoreWritePort(implicit p: HPipeParameters)
-    extends WritePort(p.XLEN, p.XLEN)
+    extends WritePort(p.AddrWidth, p.XLEN)
 
 class CacheReadPort(implicit p: HPipeParameters)
-    extends ReadPort(p.XLEN, p.CacheWidth)
+    extends ReadPort(p.AddrWidth, p.CacheWidth)
 class CacheWritePort(implicit p: HPipeParameters)
-    extends WritePort(p.XLEN, p.CacheWidth)
+    extends WritePort(p.AddrWidth, p.CacheWidth)
 
 // Pipeline IOs
 
@@ -200,8 +206,8 @@ class Ex2MemIO(implicit p: HPipeParameters) extends PipeIO {
   val rd = XRegAddr()
 
   val funct = UInt(3.W)
-  val data  = Word()
   val addr  = Addr()
+  val data  = Word()
 
   val csrImpl = Bool()
   val csrAddr = CsrAddr()
@@ -215,6 +221,8 @@ class Mem2WbIO(implicit p: HPipeParameters) extends PipeIO {
   val rd   = XRegAddr()
   val addr = Addr()
   val data = Word()
+
+  val mem = Valid(new WriteReq(p.AddrWidth, p.XLEN))
 
   val csrAddr = CsrAddr()
   val csrData = Word()

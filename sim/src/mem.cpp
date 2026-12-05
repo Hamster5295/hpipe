@@ -63,19 +63,21 @@ void mem_write(uint32_t addr, uint32_t data, uint32_t mask, bool *exception) {
 /// Memory Queue & Delays
 
 #define MEM_INST_DELAY 1
-#define MEM_DATA_DELAY 1
+#define MEM_READ_DELAY 1
+#define MEM_WRITE_DELAY 1
 
-mem_resp_t inst_queue[MEM_INST_DELAY];
-mem_resp_t data_queue[MEM_DATA_DELAY];
+read_resp_t inst_queue[MEM_INST_DELAY];
+read_resp_t read_queue[MEM_READ_DELAY];
+write_resp_t write_queue[MEM_WRITE_DELAY];
 
-void mem_queue_step(mem_resp_t *queue, int delay) {
+void read_queue_step(read_resp_t *queue, int delay) {
   for (int i = delay - 2; i >= 0; i--) {
     queue[i + 1] = queue[i];
   }
   queue[0].valid = false;
 }
 
-bool mem_queue_req(mem_resp_t *queue, uint32_t addr) {
+bool read_queue_req(read_resp_t *queue, uint32_t addr) {
   if (queue[0].valid)
     return false; // full
 
@@ -84,7 +86,7 @@ bool mem_queue_req(mem_resp_t *queue, uint32_t addr) {
   return true;
 }
 
-bool mem_queue_resp(mem_resp_t *queue, int delay, mem_resp_t *result) {
+bool read_queue_resp(read_resp_t *queue, int delay, read_resp_t *result) {
   if (!queue[delay - 1].valid)
     return false; // no output at queue head
 
@@ -92,10 +94,48 @@ bool mem_queue_resp(mem_resp_t *queue, int delay, mem_resp_t *result) {
   return true;
 }
 
-void mem_inst_step() { mem_queue_step(inst_queue, MEM_INST_DELAY); }
-bool mem_inst_req(uint32_t addr) { return mem_queue_req(inst_queue, addr); }
-bool mem_inst_resp(mem_resp_t *result) { return mem_queue_resp(inst_queue, MEM_INST_DELAY, result); }
+void write_queue_step(write_resp_t *queue, int delay) {
+  for (int i = delay - 2; i >= 0; i--) {
+    queue[i + 1] = queue[i];
+  }
+  queue[0].valid = false;
+}
 
-void mem_data_step() { mem_queue_step(data_queue, MEM_DATA_DELAY); }
-bool mem_data_req(uint32_t addr) { return mem_queue_req(data_queue, addr); }
-bool mem_data_resp(mem_resp_t *result) { return mem_queue_resp(data_queue, MEM_DATA_DELAY, result); }
+bool write_queue_req(write_resp_t *queue, uint32_t addr, uint32_t data,
+                     uint32_t mask) {
+  if (queue[0].valid)
+    return false; // full
+
+  bool excp;
+  mem_write(addr, data, mask, &excp);
+  queue[0] = {.valid = true, .excp = excp};
+  return true;
+}
+
+bool write_queue_resp(write_resp_t *queue, int delay, write_resp_t *result) {
+  if (!queue[delay - 1].valid)
+    return false; // no output at queue head
+
+  *result = queue[delay - 1];
+  return true;
+}
+
+void mem_inst_step() { read_queue_step(inst_queue, MEM_INST_DELAY); }
+bool mem_inst_req(uint32_t addr) { return read_queue_req(inst_queue, addr); }
+bool mem_inst_resp(read_resp_t *result) {
+  return read_queue_resp(inst_queue, MEM_INST_DELAY, result);
+}
+
+void mem_read_step() { read_queue_step(read_queue, MEM_READ_DELAY); }
+bool mem_read_req(uint32_t addr) { return read_queue_req(read_queue, addr); }
+bool mem_read_resp(read_resp_t *result) {
+  return read_queue_resp(read_queue, MEM_READ_DELAY, result);
+}
+
+void mem_write_step() { write_queue_step(write_queue, MEM_WRITE_DELAY); }
+bool mem_write_req(uint32_t addr, uint32_t data, uint32_t mask) {
+  return write_queue_req(write_queue, addr, data, mask);
+}
+bool mem_write_resp(write_resp_t *result) {
+  return write_queue_resp(write_queue, MEM_WRITE_DELAY, result);
+}

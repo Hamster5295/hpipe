@@ -46,20 +46,39 @@ uint64_t max_cycles = -1;
 // Controls
 bool halted = false, shutdown = false;
 
-void exec() {
+bool exec() {
+
+  cpu->clock = 1;
+
+  cpu->eval();
+  ctx->timeInc(1);
+  TRACE();
 
   cpu->clock = 0;
 
-  mem_resp_t resp;
+  read_resp_t read_resp = {};
+  write_resp_t write_resp = {};
 
-  // Inst
-  cpu->io_inst_resp_valid = mem_inst_resp(&resp);
-  cpu->io_inst_resp_bits_data = resp.data;
-  cpu->io_inst_resp_bits_excp = resp.excp;
+  // The signals will interact
+  // So we give all first, then eval()
+  cpu->io_inst_resp_valid = mem_inst_resp(&read_resp);
+  cpu->io_inst_resp_bits_data = read_resp.data;
+  cpu->io_inst_resp_bits_excp = read_resp.excp;
 
+  cpu->io_read_resp_valid = mem_read_resp(&read_resp);
+  cpu->io_read_resp_bits_data = read_resp.data;
+  cpu->io_read_resp_bits_excp = read_resp.excp;
+
+  cpu->io_write_resp_valid = mem_write_resp(&write_resp);
+  cpu->io_write_resp_bits_excp = write_resp.excp;
+
+  cpu->eval();
   if (cpu->io_inst_resp_valid && cpu->io_inst_resp_ready)
     mem_inst_step();
-  cpu->eval();
+  if (cpu->io_read_resp_valid && cpu->io_read_resp_ready)
+    mem_read_step();
+  if (cpu->io_write_resp_valid && cpu->io_write_resp_ready)
+    mem_write_step();
 
   if (cpu->io_inst_req_valid && inited) {
     cpu->io_inst_req_ready = mem_inst_req(cpu->io_inst_req_bits_addr);
@@ -67,61 +86,48 @@ void exec() {
     cpu->io_inst_req_ready = false;
   }
 
-  // Data Read
-  cpu->io_read_resp_valid = mem_data_resp(&resp);
-  cpu->io_read_resp_bits_data = resp.data;
-  cpu->io_read_resp_bits_excp = resp.excp;
-
-  if (cpu->io_read_resp_valid && cpu->io_read_resp_ready)
-    mem_data_step();
-  cpu->eval();
-
   if (cpu->io_read_req_valid && inited) {
-    cpu->io_read_req_ready = mem_data_req(cpu->io_read_req_bits_addr);
+    cpu->io_read_req_ready = mem_read_req(cpu->io_read_req_bits_addr);
   } else {
     cpu->io_read_req_ready = false;
   }
 
-  // Data Write
-  cpu->io_write_req_ready = 1;
-
   if (cpu->io_write_req_valid && inited) {
-    bool excp = 0;
-    mem_write(cpu->io_write_req_bits_addr, cpu->io_write_req_bits_data,
-              cpu->io_write_req_bits_mask, &excp);
-    // TODO: support write resp exception
+    cpu->io_write_req_ready =
+        mem_write_req(cpu->io_write_req_bits_addr, cpu->io_write_req_bits_data,
+                      cpu->io_write_req_bits_mask);
+  } else {
+    cpu->io_write_req_ready = false;
   }
 
   peripheral_step(cpu);
-
-  cpu->eval();
-  ctx->timeInc(1);
-  TRACE();
 
   if (cpu->io_sim_branch)
     branch++;
   if (cpu->io_sim_branchMiss)
     branchMiss++;
 
-  cpu->clock = 1;
   cpu->eval();
   ctx->timeInc(1);
   TRACE();
 
   cycles++;
+
+  return cpu->io_sim_retire_valid;
 }
 
 bool step(int n) {
   for (int i = 0; i < n; i++) {
     int cnt = 0;
+    bool retire;
     do {
-      exec();
+      retire = exec();
       if (cnt++ >= MAX_CYCLE_PER_INST) {
         ERR("No valid inst retired aftere %d cycles, stopping",
             MAX_CYCLE_PER_INST);
         return false;
       }
-    } while (!cpu->io_sim_retire_valid);
+    } while (!retire);
     DBG("Step Retring 0x%08X", cpu->io_sim_retire_pc);
     DBG("Exec %d times", cnt);
   }

@@ -6,12 +6,12 @@ import hammer._
 import hpipe.riscv.ExcpCode._
 
 class PipeMemIO(implicit p: HPipeParameters) extends StageIO {
-  val read  = new CoreReadPort
-  val write = new CoreWritePort
+  val read = new CoreReadPort
 
   val fromEx = Input(new Ex2MemIO)
   val toWb   = Output(new Mem2WbIO)
 
+  val stall = Input(Bool())
   val flush = Input(Bool())
 
   val feedForward = new DestInfo
@@ -20,6 +20,7 @@ class PipeMemIO(implicit p: HPipeParameters) extends StageIO {
 class PipeMem(implicit val p: HPipeParameters)
     extends StageModule(new PipeMemIO) {
   val fromEx = io.fromEx
+  val toWb   = io.toWb
 
   // Load
   val loadBusy = RegZero(Bool())
@@ -34,7 +35,7 @@ class PipeMem(implicit val p: HPipeParameters)
 
   io.read.req.valid :=
     fromEx.valid && fromEx.flags.load && !loadBusy && !loadMisaligned &&
-      !io.flush
+      !io.flush && !io.stall
   io.read.req.bits.addr := fromEx.addr
 
   io.read.resp.ready := fromEx.flags.load
@@ -47,13 +48,14 @@ class PipeMem(implicit val p: HPipeParameters)
     LoadOp.UHalf.asUInt -> loaded.end(16),
   ))
 
-  // See PipeIf.fetchBusy for the principle here
   loadBusy := MuxIf(
-    io.flush                               -> false.B,
+    io.flush -> false.B,
+
+    // When req/resp differs, busy should change;
+    // and req.fire means busy should change to TRUE
     (io.read.req.fire ^ io.read.resp.fire) -> io.read.req.fire,
   )(loadBusy)
-  val loadDone =
-    (io.read.resp.fire && (loadBusy || io.read.req.fire)) || loadMisaligned
+  val loadDone = (io.read.resp.fire && loadBusy) || loadMisaligned
 
   // Store
   val storeMisaligned = MuxLookup(fromEx.funct, false.B)(Seq(
@@ -62,23 +64,28 @@ class PipeMem(implicit val p: HPipeParameters)
     StoreOp.Word.asUInt -> fromEx.addr.end(2).orR,
   ))
 
-  io.write.req.valid :=
+  val write = toWb.mem
+  write.valid :=
     fromEx.valid && fromEx.flags.store && !storeMisaligned && !io.flush
-  io.write.req.bits.addr := fromEx.addr
-  io.write.req.bits.data := fromEx.data
-  io.write.req.bits.mask := MuxLookup(fromEx.funct, 0.U)(Seq(
+  write.bits.addr := fromEx.addr
+  write.bits.data := fromEx.data
+  write.bits.mask := MuxLookup(fromEx.funct, 0.U)(Seq(
     StoreOp.Byte.asUInt -> "b0001".U,
     StoreOp.Half.asUInt -> "b0011".U,
     StoreOp.Word.asUInt -> "b1111".U,
   ))
 
-  val storeDone = io.write.req.fire || storeMisaligned
-
   val data = Mux(fromEx.flags.load, result, fromEx.data)
 
-  val toWb = io.toWb
-  toWb      := fromEx
-  toWb.data := data
+  toWb.valid   := fromEx.valid
+  toWb.pc      := fromEx.pc
+  toWb.inst    := fromEx.inst
+  toWb.rd      := fromEx.rd
+  toWb.addr    := fromEx.addr
+  toWb.data    := data
+  toWb.csrAddr := fromEx.csrAddr
+  toWb.csrData := fromEx.csrData
+  toWb.flags   := fromEx.flags
 
   toWb.excp.valid :=
     fromEx.excp.valid ||
@@ -110,7 +117,5 @@ class PipeMem(implicit val p: HPipeParameters)
   toId.csr.bits.addr := fromEx.csrAddr
   toId.csr.bits.data := fromEx.csrData
 
-  io.busy :=
-    fromEx.valid &&
-      ((fromEx.flags.load && !loadDone) || (fromEx.flags.store && !storeDone))
+  io.busy := fromEx.valid && (fromEx.flags.load && !loadDone && !io.stall)
 }
