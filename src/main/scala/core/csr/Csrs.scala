@@ -48,7 +48,7 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
 
   private val csrList = Seq(
 // format: off
-    CsrModel(MSTATUS,  RW, mstatus,  write = _ | ("b11".U(2.W) << 11), reset = "b1_1000_0000_1000".U),
+    CsrModel(MSTATUS,  RW, mstatus,  write = _ | ("b11".U(2.W) << 11), reset = "b1_1000_0000_0000".U),
     CsrModel(MISA,     RO, misa,     reset = (0x4000_0000 | (1<<8) | (1<<12) | (if (p.ExtC) (1<<2) else 0)).U),
     
     CsrModel(MIE,      RW, mie,      write = _ & "x888".U),
