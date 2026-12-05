@@ -38,7 +38,7 @@ class PipeMem(implicit val p: HPipeParameters)
       !io.flush && !io.stall
   io.read.req.bits.addr := fromEx.addr
 
-  io.read.resp.ready := fromEx.flags.load
+  io.read.resp.ready := fromEx.valid && fromEx.flags.load
   val loaded = io.read.resp.bits.data
   val result = MuxLookup(fromEx.funct, 0.U)(Seq(
     LoadOp.Byte.asUInt  -> SignExt(loaded.end(8), 32),
@@ -88,11 +88,12 @@ class PipeMem(implicit val p: HPipeParameters)
   toWb.flags   := fromEx.flags
 
   toWb.excp.valid :=
-    fromEx.excp.valid ||
-      (fromEx.flags.load && // Load: misaligned or excp
-        (loadMisaligned || (loadDone && io.read.resp.bits.excp))) ||
-      (fromEx.flags.store &&
-        storeMisaligned) // Store: currently misaligned only
+    fromEx.valid &&
+      (fromEx.excp.valid ||
+        (fromEx.flags.load && // Load: misaligned or excp
+          (loadMisaligned || (loadDone && io.read.resp.bits.excp))) ||
+        (fromEx.flags.store &&
+          storeMisaligned)) // Store: currently misaligned only
   toWb.excp.cause := MuxIf(
     fromEx.excp.valid                     -> fromEx.excp.cause,
     (fromEx.flags.load && loadMisaligned) ->

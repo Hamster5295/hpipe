@@ -5,6 +5,7 @@ import chisel3.util._
 import hammer._
 import hpipe.csr._
 import hpipe.sim._
+import hpipe.widget.RegStage
 
 class HPipeIO(implicit val p: HPipeParameters) extends Bundle {
   val inst  = new CoreReadPort
@@ -78,27 +79,27 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   pipeEx.io.flush  := flush || redirect
   pipeMem.io.flush := flush
 
-  pipeId.io.fromIf := RegFlush(
+  pipeId.io.fromIf := RegStage(
     pipeIf.io.toId,
     !pipeBusyMask.end(5).orR,
     (pipeIf.io.busy && !pipeBusyMask.end(4).orR) || redirect || flush,
   )
-  pipeSg.io.fromId := RegFlush(
+  pipeSg.io.fromId := RegStage(
     pipeId.io.toSg,
     !pipeBusyMask.end(4).orR,
     (pipeId.io.busy && !pipeBusyMask.end(3).orR) || redirect || flush,
   )
-  pipeEx.io.fromSg := RegFlush(
+  pipeEx.io.fromSg := RegStage(
     pipeSg.io.toEx,
     !pipeBusyMask.end(3).orR,
     (pipeSg.io.busy && !pipeBusyMask.end(2).orR) || redirect || flush,
   )
-  pipeMem.io.fromEx := RegFlush(
+  pipeMem.io.fromEx := RegStage(
     pipeEx.io.toMem,
     !pipeBusyMask.end(2).orR,
     (pipeEx.io.busy && !pipeBusyMask.end(1)) || flush,
   )
-  pipeWb.io.fromMem := RegFlush(
+  pipeWb.io.fromMem := RegStage(
     pipeMem.io.toWb,
     !pipeBusyMask.end(1),
     pipeMem.io.busy || flush,

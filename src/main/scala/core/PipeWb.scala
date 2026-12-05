@@ -54,7 +54,7 @@ class PipeWb(implicit val p: HPipeParameters)
   val excpCause =
     Mux(storeExcp, ExcpCode.StoreAmoAccessFault.asUInt, fromMem.excp.cause)
 
-  val trapped   = excpValid || intr && !storeBusy
+  val trapped   = excpValid || (fromMem.valid && intr && !storeBusy)
   val trapCause = Mux(intr, "x8000_0000".U | intrCause, excpCause)
 
   // Reg & Csr Write
@@ -62,7 +62,8 @@ class PipeWb(implicit val p: HPipeParameters)
     Mux(fromMem.valid && fromMem.flags.writeRd && !trapped, fromMem.rd, 0.U)
   io.regWrite.data := fromMem.data
 
-  io.csrWrite.addr := Mux(fromMem.flags.csr && !trapped, fromMem.csrAddr, 0.U)
+  io.csrWrite.addr :=
+    Mux(fromMem.valid && fromMem.flags.csr && !trapped, fromMem.csrAddr, 0.U)
   io.csrWrite.data := fromMem.csrData
 
   // Excp

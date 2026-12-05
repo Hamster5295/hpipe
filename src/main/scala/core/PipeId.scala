@@ -66,7 +66,7 @@ class PipeId(implicit val p: HPipeParameters)
   val invalidInst = !decoded.valid
   val hasExcp     = ecall || ebreak || invalidInst
 
-  excp.valid := fromIf.excp.valid || hasExcp
+  excp.valid := fromIf.valid && (fromIf.excp.valid || hasExcp)
   excp.cause := Mux(
     fromIf.excp.valid,
     fromIf.excp.cause,

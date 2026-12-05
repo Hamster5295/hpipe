@@ -47,7 +47,7 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
     ffMem.csrMatch(fromId.csrAddr) -> ffMem.csr.bits.data,
   )(io.csrRead.data)
 
-  val ldUseStall = ffEx.gpr.bits.isLd &&
+  val ldUseStall = fromId.valid && ffEx.gpr.bits.isLd &&
     ((decoded.useRs1 && ffEx.gprMatch(fromId.rs1Addr)) ||
       (decoded.useRs2 && ffEx.gprMatch(fromId.rs2Addr)))
 

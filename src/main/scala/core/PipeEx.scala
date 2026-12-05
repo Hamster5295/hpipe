@@ -44,7 +44,8 @@ class PipeEx(implicit val p: HPipeParameters)
 
   // Mul & Div
   val mdu        = Module(new MulDivUnit)
-  val mulDivBusy = Mux(fromSg.flags.muldiv, mdu.io.busy, false.B)
+  val mulDivBusy =
+    Mux(fromSg.valid && fromSg.flags.muldiv, mdu.io.busy, false.B)
   val mulDivFire = (!io.stall && !mulDivBusy) && fromSg.valid
 
   mdu.io.src1  := fromSg.src1
@@ -112,7 +113,7 @@ class PipeEx(implicit val p: HPipeParameters)
   val brMisaligned =
     if (p.ExtC) false.B else actualTake && brAddr(1)
 
-  excp.valid := fromSg.excp.valid | brMisaligned
+  excp.valid := fromSg.valid && (fromSg.excp.valid | brMisaligned)
   excp.cause := Mux(brMisaligned, InstMisaligned.asUInt, fromSg.excp.cause)
 
   // To Mem
