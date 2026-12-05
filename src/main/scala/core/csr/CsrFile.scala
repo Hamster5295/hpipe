@@ -61,11 +61,11 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
   csr.mip := (intr.external << 11) | (intr.timer << 7) | (intr.software << 3)
 
   // mstatus
-  when(io.retire.trapValid)(csr.mstatus :=
-    "b1_1000".U ## csr.mstatus(3) ## "b000_0000".U(7.W))
-
   when(io.retire.mretValid)(csr.mstatus :=
     "b1_10001_000".U ## csr.mstatus(7) ## "b000".U(3.W))
+
+  when(io.retire.trapValid)(csr.mstatus :=
+    "b1_1000".U ## csr.mstatus(3) ## "b000_0000".U(7.W))
 
   // mepc
   when(io.retire.trapValid)(csr.mepc := io.retire.pc)
