@@ -51,6 +51,7 @@
 
 #endif  // DISABLE_COLOR
 
+// #define ENABLE_LOG_DBG
 
 #ifdef ENABLE_LOG
 

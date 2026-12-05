@@ -56,6 +56,8 @@ void diff_mem_read(uint32_t addr, uint8_t *data, uint32_t len) {
 void diff_step() {
   processor_t *c = model->get_core(0);
   c->step(1);
+
+  DBG("[Diff] Step by 1, pc = 0x%08X", c->get_state()->pc);
 }
 
 int diff_cmp() {
