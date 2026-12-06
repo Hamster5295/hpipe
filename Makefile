@@ -39,6 +39,7 @@ format:
 # Simulation with Verilator
 
 SIM_DIR = sim
+SIM_CONFIG = config/sim.toml
 
 APP ?= dummy
 APP_DIR = $(SIM_DIR)/app/$(APP)
@@ -48,9 +49,13 @@ APP_ELF = $(SIM_DIR)/app/build/$(APP)/$(APP).elf
 verilog-sim:
 	@echo Exporting SystemVerilog for Simulation...
 	@rm -rf sim/rtl/*
-	@$(MILL) $(PRJ).runMain $(TARGET) --config config/sim.toml --target-dir sim/rtl
+	@$(MILL) $(PRJ).runMain $(TARGET) --config $(SIM_CONFIG) --target-dir sim/rtl
 
 sim: verilog-sim
+	@$(MAKE) -C $(APP_DIR) sim
+
+perf: SIM_CONFIG := config/perf.toml
+perf: verilog-sim
 	@$(MAKE) -C $(APP_DIR) sim
 
 wave: verilog-sim
