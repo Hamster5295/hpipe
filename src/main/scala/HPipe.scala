@@ -116,6 +116,8 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
     si.branch     := branch.valid
     si.branchMiss := redirect
 
-    val chiperf = Module(new ChiperfLogger(this, sim))
+    if (p.Chiperf) {
+      val chiperf = Module(new ChiperfLogger(this, sim))
+    }
   }
 }

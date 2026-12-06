@@ -6,6 +6,7 @@ import hammer._
 
 case class HPipeParameters(
     val Sim:           Boolean = false,
+    val Chiperf:       Boolean = false,
     val UseArithMacro: Boolean = false,
 
     val XLEN: Int = 32,
