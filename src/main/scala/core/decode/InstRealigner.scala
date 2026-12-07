@@ -20,7 +20,8 @@ class InstRealignerIO(implicit p: HPipeParameters) extends Bundle {
   val input = Flipped(Decoupled(new InstRealignerInput))
   val flush = Input(Bool())
 
-  val output = Decoupled(new InstRealignerOutput)
+  val output     = Decoupled(new InstRealignerOutput)
+  val canPredict = Output(Bool())
 }
 
 class InstRealigner(implicit p: HPipeParameters) extends Module {
@@ -54,6 +55,9 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
   output.bits.pc   := input.bits.req.pc
   output.bits.pred := input.bits.req.pred
 
+  // Redirection is not allowed when a 32bit inst is splitted
+  io.canPredict := true.B
+
   switch(state) {
     is(sIdle) {
       val isI  = endI
@@ -73,6 +77,8 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
         buffer := Mux(isIc || isCc, inst.head(16), 0.U)
         pc     := req.pc
         pred   := req.pred
+
+        io.canPredict := !isIc
 
         state := Mux(
           flushUpper,
@@ -116,6 +122,8 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
         pc     := input.bits.req.pc
         pred   := input.bits.req.pred
 
+        io.canPredict := !isIi
+
         state := Mux1H(Seq(
           isIi -> sSplit,
           isCi -> sPartial,
@@ -124,20 +132,26 @@ class InstRealigner(implicit p: HPipeParameters) extends Module {
     }
   }
 
-  // For this case, the input inst is in layout of:
-  // - xI
-  // - xC
-  // Where we don't care about x
+  // Only occur after a jump
+  // Instructions are fetched 4-aligned, so we only care about the upper half
   when(pcInMiddle) {
-    input.ready  := output.ready
-    output.valid := false.B
+    val isI = midI
+    val isC = !midI
+
+    input.ready    := output.ready
+    output.valid   := input.valid && isC
+    output.bits.pc := input.bits.req.pc.head(p.XLEN - 2) ##
+      input.bits.req.pcInMiddle ## 0.U(1.W)
+    output.bits.inst        := inst.head(16)
+    output.bits.isC         := true.B
+    output.bits.pred.stepPc := req.pc +% 4.U
 
     when(input.fire) {
       buffer := inst.head(16)
       pc     := input.bits.req.pc
       pred   := input.bits.req.pred
 
-      state := Mux(midI, sSplit, sPartial)
+      state := Mux(isI, sSplit, sIdle)
     }
   }
 

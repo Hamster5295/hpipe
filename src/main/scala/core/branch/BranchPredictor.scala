@@ -22,9 +22,11 @@ class BranchPredictor(implicit p: HPipeParameters) extends Module {
 
   val (btb, bht, ras) =
     if (p.Branch.Enabled) {
+      val writeValid = io.write.valid && io.write.bits.isBranch
+
       val btb = Module(new TargetBuffer)
       btb.io.pc          := io.read.pc
-      btb.io.writeEnable := io.write.valid
+      btb.io.writeEnable := writeValid
       btb.io.writePc     := io.write.bits.pc
       btb.io.writeTarget := io.write.bits.target
       btb.io.writeFlags  := io.write.bits.flags
@@ -33,13 +35,13 @@ class BranchPredictor(implicit p: HPipeParameters) extends Module {
 
       val bht = Module(new HistoryTable)
       bht.io.pc          := io.read.pc
-      bht.io.writeEnable := io.write.valid && !io.write.bits.flags.isStack
+      bht.io.writeEnable := writeValid && !io.write.bits.flags.isStack
       bht.io.writePc     := io.write.bits.pc
       bht.io.writeTake   := io.write.bits.take
 
       val ras = Module(new RetAddrStack)
-      ras.io.flags       := flags
-      ras.io.writeEnable := io.write.valid
+      ras.io.writeFlags  := io.write.bits.flags
+      ras.io.writeEnable := writeValid
       ras.io.writeTarget := io.write.bits.stepPc
 
       io.read.take :=
@@ -53,11 +55,11 @@ class BranchPredictor(implicit p: HPipeParameters) extends Module {
       )(btb.io.target)
 
       io.read.pcInMiddle := btb.io.meta.pcInMiddle
-
       (btb, bht, ras)
     } else {
-      io.read.take   := false.B
-      io.read.target := 0.U
+      io.read.take       := false.B
+      io.read.target     := 0.U
+      io.read.pcInMiddle := false.B
       (null, null, null)
     }
 }

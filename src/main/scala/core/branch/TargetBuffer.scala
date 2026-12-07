@@ -37,8 +37,8 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
 
   val io = IO(new TargetBufferIO)
 
-  val pc      = io.pc.head(p.PcUsedWidth)
-  val writePc = io.writePc.head(p.PcUsedWidth)
+  val pc      = io.pc.head(p.XLEN - 2)
+  val writePc = io.writePc.head(p.XLEN - 2) // pc for bp is always 4-aligned
 
   val groupIdx      = pc.end(groupIndexWidth)
   val tag           = getTag(pc)
@@ -74,20 +74,24 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
   val writeHitIndex = OHToUInt(writeHits)
 
   val replace = writeGroup.zipWithIndex.map { case (entry, idx) =>
-    val change  = writeHit && writeHitIndex === idx.U
-    val replace = !writeHit &&
+    val change = writeHit && writeHitIndex === idx.U
+    val expel  = !writeHit &&
       plrus.map(_.io.replaceIndex).asVec(writeGroupIdx) === idx.U
 
-    entry.valid  := io.writeEnable && replace || entry.valid
-    entry.tag    := Mux(io.writeEnable && replace, writeTag, entry.tag)
+    entry.valid  := io.writeEnable && expel || entry.valid
+    entry.tag    := Mux(io.writeEnable && expel, writeTag, entry.tag)
     entry.target :=
-      Mux(io.writeEnable && (replace || change), io.writeTarget, entry.target)
+      Mux(io.writeEnable && (expel || change), io.writeTarget, entry.target)
     entry.meta.flags :=
-      Mux(io.writeEnable && replace, io.writeFlags, entry.meta.flags)
+      Mux(io.writeEnable && (expel || change), io.writeFlags, entry.meta.flags)
     entry.meta.pcInMiddle :=
-      Mux(io.writeEnable && replace, io.writePc(1), entry.meta.pcInMiddle)
+      Mux(
+        io.writeEnable && (expel || change),
+        io.writePc(1),
+        entry.meta.pcInMiddle,
+      )
 
-    io.writeEnable && replace
+    io.writeEnable && expel
   }.asUInt.orR
 
   plrus.zipWithIndex.map { case (plru, idx) =>

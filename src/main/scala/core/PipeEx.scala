@@ -94,11 +94,13 @@ class PipeEx(implicit val p: HPipeParameters)
 
   val realTarget = Mux(actualTake, brAddr, pred.stepPc)
 
+  val isBranch    = fromSg.flags.branch || fromSg.flags.jal
   val branchValid = fromSg.valid &&
-    (fromSg.flags.branch || fromSg.flags.jal || pred.take) && !io.stall
+    (isBranch || pred.take) && !io.stall
   val redirect = branchValid && branchMiss
 
   io.branch.valid         := branchValid
+  io.branch.bits.isBranch := isBranch
   io.branch.bits.pc       := fromSg.pc
   io.branch.bits.flags    := fromSg.branch
   io.branch.bits.take     := brTake

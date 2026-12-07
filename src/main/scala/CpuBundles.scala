@@ -49,8 +49,9 @@ class OpFlags(implicit val p: HPipeParameters) extends Bundle {
 }
 
 class BranchInfo(implicit val p: HPipeParameters) extends Bundle {
-  val pc    = Addr()
-  val flags = new BranchFlags()
+  val isBranch = Bool()
+  val pc       = Addr()
+  val flags    = new BranchFlags()
 
   val take = Bool()
 

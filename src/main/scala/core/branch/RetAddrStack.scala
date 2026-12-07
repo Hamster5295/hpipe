@@ -13,8 +13,8 @@ trait HasRetAddrStackParameter {
 class RetAddrStackIO(implicit p: HPipeParameters) extends Bundle {
   val target = Valid(Addr())
 
+  val writeFlags  = Input(new BranchFlags)
   val writeEnable = Input(Bool())
-  val flags       = Input(new BranchFlags)
   val writeTarget = Input(Addr())
 }
 
@@ -33,8 +33,8 @@ class RetAddrStack(implicit val p: HPipeParameters) extends Module
   io.target.bits  := stack(stackTop)
 
   // Write
-  val push = io.flags.isCall
-  val pop  = io.flags.isRet
+  val push = io.writeFlags.isCall
+  val pop  = io.writeFlags.isRet
   stack(ptr) := io.writeTarget
 
   ptr := MuxIf(
