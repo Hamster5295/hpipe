@@ -34,27 +34,70 @@ class PipeWb(implicit val p: HPipeParameters)
   // Store
   val write = io.write
 
-  val isStore   = fromMem.valid && fromMem.mem.valid
-  val storeBusy = RegZero(Bool())
+  val isStore = fromMem.valid && fromMem.mem.valid
 
-  write.req.valid := isStore && !trappedBeforeWb && !storeBusy
+  // Keep store state in registers.  In particular, io.busy must not depend
+  // combinationally on write.resp or on the interrupt inputs, otherwise the
+  // WB store path feeds the IF PC/request logic through the stall network.
+  val sIdle :: sReq :: sWait :: sDone :: sSkip :: Nil = Enum(5)
+  val storeState  = RegInit(sIdle)
+  val isIdle      = storeState === sIdle
+  val isReq       = storeState === sReq
+  val isWait      = storeState === sWait
+  val isDone      = storeState === sDone
+  val isSkip      = storeState === sSkip
+  val storeBusy   = isReq || isWait
+  val storeExcpReg = RegZero(Bool())
+
+  write.req.valid := isReq
   write.req.bits  := fromMem.mem.bits
+  write.resp.ready := isWait
 
-  val storeStart = write.req.valid
-  val storeEnd   = write.resp.fire
+  when(isIdle) {
+    storeExcpReg := false.B
+    when(isStore) {
+      when(trappedBeforeWb) {
+        // Do not issue a request for a store that has already trapped.
+        // Keep the launch state for one cycle so retire can advance.
+        storeState := sSkip
+      }.otherwise {
+        storeState := sReq
+      }
+    }
+  }
+  when(isReq) {
+    when(write.req.fire) {
+      storeState := sWait
+    }
+  }
+  when(isWait) {
+    when(write.resp.fire) {
+      storeExcpReg := write.resp.bits.excp
+      storeState  := sDone
+    }
+  }
+  when(isDone) {
+    storeExcpReg := false.B
+    storeState  := sIdle
+  }
+  when(isSkip) {
+    storeExcpReg := false.B
+    storeState  := sIdle
+  }
 
-  when(!storeBusy)(storeBusy := write.req.fire)
-    .otherwise(storeBusy := !write.resp.fire)
-
-  write.resp.ready := storeBusy
-  val storeExcp = write.resp.fire && write.resp.bits.excp
+  val storeExcp = isDone && storeExcpReg
+  val holdStore  = isIdle && isStore
 
   // Trap
   val excpValid = fromMem.valid && (excp.valid || storeExcp)
   val excpCause =
     Mux(storeExcp, ExcpCode.StoreAmoAccessFault.asUInt, fromMem.excp.cause)
 
-  val trapped   = excpValid || (fromMem.valid && intr && !storeBusy)
+  // A store that traps in its launch cycle is retired from sSkip on the next
+  // cycle.  Suppress the duplicate retirement/CSR action in the launch cycle.
+  val trapped =
+    ((excpValid || (fromMem.valid && intr && isIdle)) && !holdStore) ||
+      (isSkip && trappedBeforeWb)
   val trapCause = Mux(intr, "x8000_0000".U | intrCause, excpCause)
 
   // Reg & Csr Write
@@ -67,7 +110,7 @@ class PipeWb(implicit val p: HPipeParameters)
   io.csrWrite.data := fromMem.csrData
 
   // Excp
-  when(excpValid) {
+  when(excpValid && !holdStore) {
     io.csrWrite.addr := CsrAddr.MTVAL
     io.csrWrite.data := MuxCase(
       0.U,
@@ -84,7 +127,8 @@ class PipeWb(implicit val p: HPipeParameters)
   }
 
   val retire = io.retire
-  retire.valid      := fromMem.valid && (!isStore || trapped || storeEnd)
+  retire.valid      := fromMem.valid &&
+    (!isStore || trapped || isDone || isSkip)
   retire.pc         := fromMem.pc
   retire.inst       := fromMem.inst
   retire.trap.valid := trapped
@@ -92,5 +136,7 @@ class PipeWb(implicit val p: HPipeParameters)
   retire.mret       := fromMem.flags.mret
   retire.ebreak     := fromMem.flags.ebreak
 
-  io.busy := (storeStart || storeBusy) && !storeEnd
+  // Hold a store in WB in the launch cycle.  The state itself is registered,
+  // so interrupts/write responses cannot feed the IF stall path directly.
+  io.busy := storeBusy || (isIdle && isStore)
 }
