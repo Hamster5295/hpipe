@@ -53,7 +53,6 @@ class ChiperfLogger(hpipe: HPipe, debugger: SimDebugger)(implicit
     sp.print(cf"0x${probe(debugger.regs.sp)}%8x")
 
     /// Branch
-    btb.print(cf"0x${probe(hpipe.pipeIf.pred.btb.count)}%8x")
     ras.print(cf"${probe(hpipe.pipeIf.pred.ras.ptr)}")
 
     /// Evts
