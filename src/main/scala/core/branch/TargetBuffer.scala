@@ -5,6 +5,7 @@ import chisel3.experimental.BundleLiterals.AddBundleLiteralConstructor
 import chisel3.util._
 import hammer._
 import hpipe._
+import hpipe.widget.BtbDualReadMem
 
 class TargetEntry(implicit p: HPipeParameters) extends Bundle {
   val tag    = UInt(p.Branch.TargetBuf.TagWidth.W)
@@ -36,8 +37,11 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
   def getTag(pc: UInt) = pc.span(groupIndexWidth, tagWidth)
 
   // SRAM: Index -> GroupId
-  val mem =
-    SyncReadMem(groups, Vec(ways, Valid(new TargetEntry)))
+  val mems =
+    Seq.fill(ways)(Module(new BtbDualReadMem(
+      Valid(new TargetEntry),
+      groups,
+    )).io).asVec
   val plrus =
     Seq.fill(groups)(Module(new PseudoLruSelector(ways))).map(_.io).asVec
 
@@ -47,19 +51,21 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
     io.hitIndex     := 0.U
     io.replaceValid := false.B
   }
+  mems.map(io => io.write := Zero(io.write))
 
   // Read
-  val readPc         = io.read.pc.head(p.PcUsedWidth)
-  val readPcNxt      = RegNxt(readPc)
-  val readGroupUpper = (readPc.get(-1, 1) ## 1.U(1.W)).end(groupIndexWidth)
-  val readGroupLower = (readPc.get(-1, 1) ## 0.U(1.W)).end(groupIndexWidth)
+  val readPc    = io.read.pc.head(p.PcUsedWidth)
+  val readPcNxt = RegNxt(readPc)
 
   def read(endWith: Int) = {
     val group    = (readPc.get(-1, 1) ## endWith.U(1.W)).end(groupIndexWidth)
     val groupNxt = (readPcNxt.get(-1, 1) ## endWith.U(1.W)).end(groupIndexWidth)
     val tag      = getTag(readPcNxt)
 
-    val entries = mem.read(group)
+    val reads = mems.map(_.reads(endWith))
+    reads.map(_.addr := group)
+
+    val entries = reads.map(_.data).asVec
     val hits    = entries.map(e => e.valid && e.bits.tag === tag).asUInt
 
     val valid = hits.orR
@@ -85,19 +91,17 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
 
   val writeIndex = plrus(writeGroup).replaceIndex
 
-  val writeData = WireZero(Vec(ways, Valid(new TargetEntry)))
-  writeData(writeIndex).valid       := true.B
-  writeData(writeIndex).bits.tag    := writeTag
-  writeData(writeIndex).bits.target := io.write.bits.target
-  writeData(writeIndex).bits.flags  := io.write.bits.flags
+  val writeData = WireZero(Valid(new TargetEntry))
+  writeData.valid       := true.B
+  writeData.bits.tag    := writeTag
+  writeData.bits.target := io.write.bits.target
+  writeData.bits.flags  := io.write.bits.flags
 
   val writeValid = io.write.valid && io.write.bits.isBr
-  plrus(writeGroup).replaceValid := writeValid
-  when(writeValid)(mem.write(
-    writeGroup,
-    writeData,
-    UIntToOH(writeIndex).asBools,
-  ))
+  plrus(writeGroup).replaceValid   := writeValid
+  mems(writeIndex).write.valid     := writeValid
+  mems(writeIndex).write.bits.addr := writeGroup
+  mems(writeIndex).write.bits.data := writeData
 }
 
 object TargetBuffer extends App {
