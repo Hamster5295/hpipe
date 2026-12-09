@@ -1,103 +1,105 @@
 package hpipe.branch
 
 import chisel3._
+import chisel3.experimental.BundleLiterals.AddBundleLiteralConstructor
 import chisel3.util._
 import hammer._
 import hpipe._
 
 class TargetEntry(implicit p: HPipeParameters) extends Bundle {
-  val pa     = p.Branch.TargetBuf
-  val valid  = Bool()
-  val tag    = UInt(pa.TagWidth.W)
+  val tag    = UInt(p.Branch.TargetBuf.TagWidth.W)
   val target = Addr()
+  val flags  = new BranchFlags()
+}
 
-  val meta = new BranchPredictMeta
+class TargetBufferReadPort(implicit p: HPipeParameters) extends Bundle {
+  val pc = Input(Addr())
+
+  val lower = Output(Valid(new TargetEntry))
+  val upper = Output(Valid(new TargetEntry))
 }
 
 class TargetBufferIO(implicit p: HPipeParameters) extends Bundle {
-  val pc     = Input(Addr())
-  val hit    = Output(Bool())
-  val target = Output(Addr())
-  val meta   = Output(new BranchPredictMeta)
-
-  val writeEnable = Input(Bool())
-  val writePc     = Input(Addr())
-  val writeTarget = Input(Addr())
-  val writeFlags  = Input(new BranchFlags)
+  val read  = new TargetBufferReadPort
+  val write = Flipped(Valid(new BranchInfo))
 }
 
 class TargetBuffer(implicit p: HPipeParameters) extends Module {
-  val pa              = p.Branch.TargetBuf
-  val ways            = pa.Ways
-  val groups          = pa.Depth / ways
+  val io = IO(new TargetBufferIO)
+
+  val param           = p.Branch.TargetBuf
+  val ways            = param.Ways
+  val groups          = param.Depth / ways
   val groupIndexWidth = log2Ceil(groups)
-  val tagWidth        = pa.TagWidth
+  val tagWidth        = param.TagWidth
 
   def getTag(pc: UInt) = pc.span(groupIndexWidth, tagWidth)
 
-  val io = IO(new TargetBufferIO)
+  // SRAM: Index -> GroupId
+  val mem =
+    SyncReadMem(groups, Vec(ways, Valid(new TargetEntry)))
+  val plrus =
+    Seq.fill(groups)(Module(new PseudoLruSelector(ways))).map(_.io).asVec
 
-  val pc      = io.pc.head(p.XLEN - 2)
-  val writePc = io.writePc.head(p.XLEN - 2) // pc for bp is always 4-aligned
-
-  val groupIdx      = pc.end(groupIndexWidth)
-  val tag           = getTag(pc)
-  val writeGroupIdx = writePc.end(groupIndexWidth)
-  val writeTag      = getTag(writePc)
-
-  dontTouch(tag)
-  dontTouch(writeTag)
-
-  val entries = RegZero(Vec(groups, Vec(ways, new TargetEntry)))
-  val plrus   = Seq.fill(groups)(Module(new PseudoLruSelector(ways)))
+  // Default Conn
+  plrus.map { io =>
+    io.hitValid     := false.B
+    io.hitIndex     := 0.U
+    io.replaceValid := false.B
+  }
 
   // Read
-  val readGroup = entries(groupIdx)
-  val hits      = VecInit(readGroup.map(g => g.valid && g.tag === tag))
-  val hit       = hits.asUInt.orR
-  val hitIndex  = OHToUInt(hits)
+  val readPc         = io.read.pc.head(p.PcUsedWidth)
+  val readPcNxt      = RegNxt(readPc)
+  val readGroupUpper = (readPc.get(-1, 1) ## 1.U(1.W)).end(groupIndexWidth)
+  val readGroupLower = (readPc.get(-1, 1) ## 0.U(1.W)).end(groupIndexWidth)
 
-  io.hit    := hit
-  io.target := readGroup(hitIndex).target
-  io.meta   := readGroup(hitIndex).meta
+  def read(endWith: Int) = {
+    val group    = (readPc.get(-1, 1) ## endWith.U(1.W)).end(groupIndexWidth)
+    val groupNxt = (readPcNxt.get(-1, 1) ## endWith.U(1.W)).end(groupIndexWidth)
+    val tag      = getTag(readPcNxt)
 
-  plrus.zipWithIndex.map { case (plru, idx) =>
-    val valid = groupIdx === idx.U
-    plru.io.hitValid := valid && hit
-    plru.io.hitIndex := hitIndex
+    val entries = mem.read(group)
+    val hits    = entries.map(e => e.valid && e.bits.tag === tag).asUInt
+
+    val valid = hits.orR
+    val index = PriorityEncoder(hits)
+
+    val curGroup = RegNxt(group)
+    plrus(curGroup).hitValid := valid
+    plrus(curGroup).hitIndex := index
+
+    val result = Wire(Valid(new TargetEntry))
+    result.valid := valid
+    result.bits  := entries(index).bits
+    result
   }
+
+  io.read.upper := read(1)
+  io.read.lower := read(0)
 
   // Write
-  val writeGroup = entries(writeGroupIdx)
-  val writeHits  = VecInit(writeGroup.map(g => g.valid && g.tag === writeTag))
-  val writeHit   = writeHits.asUInt.orR
-  val writeHitIndex = OHToUInt(writeHits)
+  val writePc    = io.write.bits.pc.head(p.PcUsedWidth)
+  val writeGroup = writePc.end(groupIndexWidth)
+  val writeTag   = getTag(writePc)
 
-  val replace = writeGroup.zipWithIndex.map { case (entry, idx) =>
-    val change = writeHit && writeHitIndex === idx.U
-    val expel  = !writeHit &&
-      plrus.map(_.io.replaceIndex).asVec(writeGroupIdx) === idx.U
+  val writeIndex = plrus(writeGroup).replaceIndex
 
-    entry.valid  := io.writeEnable && expel || entry.valid
-    entry.tag    := Mux(io.writeEnable && expel, writeTag, entry.tag)
-    entry.target :=
-      Mux(io.writeEnable && (expel || change), io.writeTarget, entry.target)
-    entry.meta.flags :=
-      Mux(io.writeEnable && (expel || change), io.writeFlags, entry.meta.flags)
-    entry.meta.pcInMiddle :=
-      Mux(
-        io.writeEnable && (expel || change),
-        io.writePc(1),
-        entry.meta.pcInMiddle,
-      )
+  val writeData = WireZero(Vec(ways, Valid(new TargetEntry)))
+  writeData(writeIndex).valid       := true.B
+  writeData(writeIndex).bits.tag    := writeTag
+  writeData(writeIndex).bits.target := io.write.bits.target
+  writeData(writeIndex).bits.flags  := io.write.bits.flags
 
-    io.writeEnable && expel
-  }.asUInt.orR
+  val writeValid = io.write.valid && io.write.bits.isBr
+  plrus(writeGroup).replaceValid := writeValid
+  when(writeValid)(mem.write(
+    writeGroup,
+    writeData,
+    UIntToOH(writeIndex).asBools,
+  ))
+}
 
-  plrus.zipWithIndex.map { case (plru, idx) =>
-    val valid = writeGroupIdx === idx.U
-    plru.io.replaceValid := valid && replace
-  }
-
-  val count = entries.flatMap(i => i).map(_.valid.asUInt).reduce(_ +& _)
+object TargetBuffer extends App {
+  Export(new TargetBuffer()(HPipeParameters()), args)
 }

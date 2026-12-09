@@ -99,15 +99,16 @@ class PipeEx(implicit val p: HPipeParameters)
     (isBranch || pred.take) && !io.stall
   val redirect = branchValid && branchMiss
 
-  io.branch.valid         := branchValid
-  io.branch.bits.isBranch := isBranch
-  io.branch.bits.pc       := fromSg.pc
-  io.branch.bits.flags    := fromSg.branch
-  io.branch.bits.take     := brTake
-  io.branch.bits.redirect := redirect
-  io.branch.bits.target   := realTarget // realTarget is the actual branch
-  // (When br condition not met, realTarget falls to pc + 4)
+  io.branch.valid       := branchValid
+  io.branch.bits.isBr   := isBranch
+  io.branch.bits.pc     := fromSg.pc
+  io.branch.bits.flags  := fromSg.branch
+  io.branch.bits.take   := brTake
+  io.branch.bits.target := brAddr
   io.branch.bits.stepPc := pred.stepPc
+
+  io.branch.bits.redirect       := redirect
+  io.branch.bits.redirectTarget := realTarget
 
   // Exception
   val excp = io.toMem.excp

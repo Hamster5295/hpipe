@@ -49,15 +49,16 @@ class OpFlags(implicit val p: HPipeParameters) extends Bundle {
 }
 
 class BranchInfo(implicit val p: HPipeParameters) extends Bundle {
-  val isBranch = Bool()
-  val pc       = Addr()
-  val flags    = new BranchFlags()
+  val isBr  = Bool()
+  val pc    = Addr()
+  val flags = new BranchFlags()
 
-  val take = Bool()
+  val take   = Bool()
+  val target = Addr()
+  val stepPc = Addr()
 
-  val redirect = Bool()
-  val target   = Addr()
-  val stepPc   = Addr()
+  val redirect       = Bool()
+  val redirectTarget = Addr()
 }
 
 class BranchFlags(implicit val p: HPipeParameters) extends Bundle {
@@ -65,10 +66,11 @@ class BranchFlags(implicit val p: HPipeParameters) extends Bundle {
   val isCall   = Bool()
   val isRet    = Bool()
 
-  def isStack = isCall || isRet
+  def isStack  = isCall || isRet
+  def isBranch = !isUncond && !isCall && !isRet
 }
 
-class BranchPredictInfo(implicit val p: HPipeParameters) extends Bundle {
+class InstBranchInfo(implicit val p: HPipeParameters) extends Bundle {
   val take   = Bool()
   val target = Addr()
   val stepPc = Addr()
@@ -161,7 +163,7 @@ class StageModule[T <: StageIO](gen: => T)(implicit p: HPipeParameters)
 }
 
 class If2IdIO(implicit p: HPipeParameters) extends PipeIO {
-  val pred = new BranchPredictInfo
+  val pred = new InstBranchInfo
   val isC  = Bool()
   val excp = new ExceptionInfo
 }
@@ -178,7 +180,7 @@ class Id2SgIO(implicit p: HPipeParameters) extends PipeIO {
   val isC     = Bool()
 
   val excp = new ExceptionInfo
-  val pred = new BranchPredictInfo
+  val pred = new InstBranchInfo
 }
 
 class Sg2ExIO(implicit p: HPipeParameters) extends PipeIO {
@@ -200,7 +202,7 @@ class Sg2ExIO(implicit p: HPipeParameters) extends PipeIO {
   val branch = new BranchFlags
 
   val excp = new ExceptionInfo
-  val pred = new BranchPredictInfo
+  val pred = new InstBranchInfo
 }
 
 class Ex2MemIO(implicit p: HPipeParameters) extends PipeIO {

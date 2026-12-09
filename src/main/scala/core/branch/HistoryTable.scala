@@ -5,32 +5,42 @@ import chisel3.util._
 import hammer._
 import hpipe._
 
-class HistoryTableIO(implicit p: HPipeParameters) extends Bundle {
-  val pc   = Input(Addr())
-  val take = Output(Bool())
+class HistoryTableReadPort(implicit p: HPipeParameters) extends Bundle {
+  val pc    = Input(Addr())
+  val upper = Output(Bool())
+  val lower = Output(Bool())
+}
 
-  val writePc     = Input(Addr())
-  val writeEnable = Input(Bool())
-  val writeTake   = Input(Bool())
+class HistoryTableIO(implicit p: HPipeParameters) extends Bundle {
+  val read  = new HistoryTableReadPort
+  val write = Flipped(Valid(new BranchInfo))
 }
 
 class HistoryTable(implicit p: HPipeParameters) extends Module {
-  val pa       = p.Branch.HistTable
-  val tagWidth = log2Ceil(pa.Depth)
-
   val io = IO(new HistoryTableIO)
 
-  val query      = io.pc.head(p.XLEN - 2).end(tagWidth)
-  val writeQuery = io.writePc.head(p.XLEN - 2).end(tagWidth)
+  val param = p.Branch.HistTable
 
-  val entries = VecInit(Seq.tabulate(pa.Depth) { i =>
-    val cnter = Module(SaturateCounter(pa.RecordWidth, 1))
-    cnter.io.enable   := io.writeEnable && writeQuery === i.U
-    cnter.io.op       := io.writeTake
+  def getTag(pc: UInt) = pc.end(log2Ceil(param.Depth))
+
+  val entries = VecInit(Seq.tabulate(param.Depth) { i =>
+    val cnter = Module(SaturateCounter(param.RecordWidth, 1))
+
+    cnter.io.enable := io.write.valid &&
+      io.write.bits.isBr &&
+      !io.write.bits.flags.isUncond &&
+      getTag(io.write.bits.pc.head(p.PcUsedWidth)) === i.U
+
+    cnter.io.op       := io.write.bits.take
     cnter.io.set      := false.B
     cnter.io.setValue := 0.U
     cnter.io.value
   })
 
-  io.take := entries(query).msb()
+  val pc      = RegNxt(io.read.pc.head(p.PcUsedWidth))
+  val pcUpper = getTag(pc.get(-1, 1) ## 1.U(1.W))
+  val pcLower = getTag(pc.get(-1, 1) ## 0.U(1.W))
+
+  io.read.upper := entries(pcUpper)
+  io.read.lower := entries(pcLower)
 }

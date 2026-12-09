@@ -11,11 +11,8 @@ import hpipe.riscv.ExcpCode._
 import hpipe.riscv.Insts._
 
 class PcReqInfo(implicit p: HPipeParameters) extends Bundle {
-  val pc             = Addr()
-  val pcInMiddle     = Bool()
-  val epoch          = UInt(p.EpochWidth.W)
-  val pred           = new BranchPredictInfo
-  val predPcInMiddle = Bool()
+  val pc    = Addr()
+  val epoch = UInt(p.EpochWidth.W)
 }
 
 class PipeIfIO(implicit p: HPipeParameters) extends StageIO {
@@ -42,37 +39,33 @@ class PipeIf(implicit val p: HPipeParameters)
 
   def align4(addr: UInt) = addr.head(p.XLEN - 2) ## 0.U(2.W)
 
-  // Branch
-  val branchValid = branch.valid && branch.bits.redirect
-
   // State
   val sIdle :: sWfi :: Nil = Enum(2)
   val state                = RegInit(sIdle)
   val isIdle               = state === sIdle
   val isWfi                = state === sWfi
 
-  val stall = io.stall || isWfi
-  val flush = io.trap || io.mret || branchValid
+  val branchValid = branch.valid && branch.bits.redirect
+  val stall       = io.stall || isWfi
+  val flush       = io.trap || io.mret || branchValid
 
   // Pc
-  val pc         = RegInit(Addr(), p.ResetVector.U)
-  val stepPc     = align4(pc) +% 4.U
-  val pcInMiddle = pc(1)
+  val currentPred = WireZero(new InstBranchInfo)
+
+  val pc       = RegInit(Addr(), p.ResetVector.U)
+  val actualPc = Mux(currentPred.take, currentPred.target, pc)
+  val stepPc   = align4(actualPc) +% 4.U
 
   val pred = Module(new BranchPredictor)
-  pred.io.read.pc := align4(pc)
-  pred.io.write   := branch
+  pred.io.write := branch
 
-  val canPredict = WireZero(Bool())
-  val predTake   = pred.io.read.take && canPredict && !pcInMiddle
-
-  pc := MuxIf(
+  val nextPc = MuxIf(
     io.trap     -> io.csr.mtvec,
     io.mret     -> io.csr.mepc,
-    branchValid -> branch.bits.target,
-    !req.fire   -> pc,
-    predTake    -> pred.io.read.target,
+    branchValid -> branch.bits.redirectTarget,
+    !req.fire   -> actualPc,
   )(stepPc)
+  pc := nextPc
 
   // Req
   val sent = RegZero(Bool())
@@ -82,23 +75,19 @@ class PipeIf(implicit val p: HPipeParameters)
   )(sent)
 
   val reqEpoch     = RegZero(UInt(p.EpochWidth.W))
-  val nextReqEpoch = Mux(req.fire, reqEpoch +% 1.U, reqEpoch)
+  val nextReqEpoch = reqEpoch +% Mux(req.fire || flush, 1.U, 0.U)
   reqEpoch := nextReqEpoch
 
   val realignReady = WireZero(Bool())
   req.valid     := (!sent || resp.fire) && realignReady
-  req.bits.addr := align4(pc)
+  req.bits.addr := align4(actualPc)
 
   val inflight = RegZero(new PcReqInfo)
   when(req.fire) {
-    inflight.pc             := align4(pc)
-    inflight.pcInMiddle     := pcInMiddle
-    inflight.epoch          := reqEpoch
-    inflight.pred.stepPc    := 0.U // Unused, will be generated in realigner
-    inflight.pred.take      := predTake
-    inflight.pred.target    := pred.io.read.target
-    inflight.predPcInMiddle := pred.io.read.pcInMiddle
+    inflight.pc    := align4(actualPc)
+    inflight.epoch := reqEpoch
   }
+  pred.io.read.pc := Mux(req.fire, align4(actualPc), inflight.pc)
 
   // Resp
   val respEpoch = RegZero(UInt(p.EpochWidth.W))
@@ -106,18 +95,22 @@ class PipeIf(implicit val p: HPipeParameters)
 
   respEpoch :=
     MuxIf(
-      flush                    -> nextReqEpoch,
-      (resp.fire && respMatch) -> (respEpoch +% 1.U),
+      flush -> nextReqEpoch,
+      ((resp.fire && respMatch) || (!realignReady && currentPred.take)) ->
+        (respEpoch +% 1.U),
     )(respEpoch)
 
   // Realign
-  val (valid, ready, inst, isC, instPc, instPred, canPred) = if (p.ExtC) {
+  val (valid, ready, inst, isC, instPc, instPred) = if (p.ExtC) {
     val realigner = Module(new InstRealigner)
-    realigner.io.input.valid     := resp.valid && respMatch
-    realigner.io.input.bits.inst := resp.bits.data
-    realigner.io.input.bits.req  := inflight
-    realigner.io.flush           := flush
-    realigner.io.output.ready    := !io.stall
+    realigner.io.input.valid          := resp.valid && respMatch
+    realigner.io.input.bits.inst      := resp.bits.data
+    realigner.io.input.bits.req       := inflight
+    realigner.io.input.bits.predUpper := pred.io.read.upper
+    realigner.io.input.bits.predLower := pred.io.read.lower
+    realigner.io.flush                := flush
+    realigner.io.nextPc               := nextPc
+    realigner.io.output.ready         := !io.stall
 
     val decomp = Module(new RvcDecompressor)
     decomp.io.in := realigner.io.output.bits.inst
@@ -134,19 +127,24 @@ class PipeIf(implicit val p: HPipeParameters)
       realigner.io.output.bits.isC,
       realigner.io.output.bits.pc,
       realigner.io.output.bits.pred,
-      realigner.io.canPredict,
     )
-  } else (
-    true.B,
-    true.B,
-    resp.bits.data,
-    false.B,
-    inflight.pc,
-    inflight.pred,
-    true.B,
-  )
-  canPredict   := resp.valid && respMatch && canPred
-  realignReady := ready
+  } else {
+    val instPred = WireZero(new InstBranchInfo)
+    instPred.take   := pred.io.read.lower.take
+    instPred.target := pred.io.read.lower.target
+    instPred.stepPc := inflight.pc +% 4.U
+    (
+      true.B,
+      true.B,
+      resp.bits.data,
+      false.B,
+      inflight.pc,
+      instPred,
+    )
+  }
+  currentPred      := instPred
+  currentPred.take := valid && !io.stall && instPred.take
+  realignReady     := ready
 
   resp.ready := ready || !respMatch
 

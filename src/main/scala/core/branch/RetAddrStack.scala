@@ -5,41 +5,39 @@ import chisel3.util._
 import hammer._
 import hpipe._
 
-trait HasRetAddrStackParameter {
-  implicit val p: HPipeParameters
-  val config = p.Branch.RetAddrStack
+class RetAddrStackWritePort(implicit p: HPipeParameters) extends Bundle {
+  val target = Addr()
+  val flags  = new BranchFlags
 }
 
 class RetAddrStackIO(implicit p: HPipeParameters) extends Bundle {
-  val target = Valid(Addr())
-
-  val writeFlags  = Input(new BranchFlags)
-  val writeEnable = Input(Bool())
-  val writeTarget = Input(Addr())
+  val read  = Valid(Addr())
+  val write = Flipped(Valid(new BranchInfo))
 }
 
-class RetAddrStack(implicit val p: HPipeParameters) extends Module
-    with HasRetAddrStackParameter {
+class RetAddrStack(implicit p: HPipeParameters) extends Module {
   val io = IO(new RetAddrStackIO)
 
-  val stack = Reg(Vec(config.Depth, Addr()))
-  val ptr   = RegZero(UInt(config.PtrWidth.W))
+  val param = p.Branch.RetAddrStack
+  require(isPow2(param.Depth), "The depth of RAS should be power of 2!")
+
+  val mem = SyncReadMem(param.Depth, Addr())
+  val ptr = RegZero(UInt((log2Ceil(param.Depth) + 1).W))
 
   def isEmpty = ptr === 0.U
-  def isFull  = ptr === (config.Depth - 1).U
+  def isFull  = ptr.msb()
 
-  val stackTop = ptr -% 1.U
-  io.target.valid := !isEmpty
-  io.target.bits  := stack(stackTop)
+  io.read.valid := RegNxt(!isEmpty)
+  io.read.bits  := mem.read(ptr -% 1.U)
 
-  // Write
-  val push = io.writeFlags.isCall
-  val pop  = io.writeFlags.isRet
-  stack(ptr) := io.writeTarget
+  val push = io.write.bits.flags.isCall && !isFull
+  val pop  = io.write.bits.flags.isRet && !isEmpty
 
   ptr := MuxIf(
-    !io.writeEnable   -> ptr,
-    (push && !isFull) -> (ptr +% 1.U),
-    (pop && !isEmpty) -> (ptr -% 1.U),
+    !io.write.valid -> ptr,
+    push            -> (ptr +% 1.U),
+    pop             -> (ptr -% 1.U),
   )(ptr)
+
+  when(io.write.valid && push)(mem.write(ptr, io.write.bits.stepPc))
 }
