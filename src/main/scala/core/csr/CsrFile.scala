@@ -43,7 +43,7 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
   io.reads.map(i => i.data := 0.U)
   io.transforms.map(i => i.result := i.data)
 
-  io.reads.map(csr.read(_))
+  io.reads.map(r => r.data := Mux1H(csr.read(r)))
   io.writes.map(csr.write(_))
   io.transforms.map(csr.transform(_))
 

@@ -75,10 +75,8 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
   def reset(reset: Reset) =
     when(reset.asBool)(csrList.map(c => c.data := c.reset))
 
-  def read(port: CsrReadPort): Unit =
-    csrList.map(model =>
-      when(port.addr === model.addr)(port.data := model.read(model.data)),
-    )
+  def read(port: CsrReadPort): Seq[(Bool, UInt)] =
+    csrList.map(model => (port.addr === model.addr, model.read(model.data)))
 
   def write(port: CsrWritePort): Unit =
     csrList.map(model =>
