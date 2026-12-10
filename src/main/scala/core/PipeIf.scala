@@ -53,17 +53,18 @@ class PipeIf(implicit val p: HPipeParameters)
   val currentPred = WireZero(new InstBranchInfo)
 
   val pc       = RegInit(Addr(), p.ResetVector.U)
-  val actualPc = Mux(currentPred.take, currentPred.target, pc)
-  val stepPc   = align4(actualPc) +% 4.U
+  val actualPc = align4(pc)
+  val stepPc   = actualPc +% 4.U
 
   val pred = Module(new BranchPredictor)
   pred.io.write := branch
 
   val nextPc = MuxIf(
-    io.trap     -> io.csr.mtvec,
-    io.mret     -> io.csr.mepc,
-    branchValid -> branch.bits.redirectTarget,
-    !req.fire   -> actualPc,
+    io.trap          -> io.csr.mtvec,
+    io.mret          -> io.csr.mepc,
+    branchValid      -> branch.bits.redirectTarget,
+    currentPred.take -> currentPred.target,
+    !req.fire        -> actualPc,
   )(stepPc)
   pc := nextPc
 
@@ -80,14 +81,14 @@ class PipeIf(implicit val p: HPipeParameters)
 
   val realignReady = WireZero(Bool())
   req.valid     := (!sent || resp.fire) && realignReady
-  req.bits.addr := align4(actualPc)
+  req.bits.addr := actualPc
 
   val inflight = RegZero(new PcReqInfo)
   when(req.fire) {
-    inflight.pc    := align4(actualPc)
+    inflight.pc    := actualPc
     inflight.epoch := reqEpoch
   }
-  pred.io.read.pc := Mux(req.fire, align4(actualPc), inflight.pc)
+  pred.io.read.pc := Mux(req.fire, actualPc, inflight.pc)
 
   // Resp
   val respEpoch = RegZero(UInt(p.EpochWidth.W))
@@ -95,9 +96,8 @@ class PipeIf(implicit val p: HPipeParameters)
 
   respEpoch :=
     MuxIf(
-      flush -> nextReqEpoch,
-      ((resp.fire && respMatch) || (!realignReady && currentPred.take)) ->
-        (respEpoch +% 1.U),
+      (flush || currentPred.take) -> nextReqEpoch,
+      (resp.fire && respMatch)    -> (respEpoch +% 1.U),
     )(respEpoch)
 
   // Realign
