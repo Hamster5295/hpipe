@@ -216,6 +216,8 @@ class Ex2MemIO(implicit p: HPipeParameters) extends PipeIO {
   val csrAddr = CsrAddr()
   val csrData = Word()
 
+  val branch = Valid(new BranchInfo)
+
   val flags = new OpFlags()
   val excp  = new ExceptionInfo
 }

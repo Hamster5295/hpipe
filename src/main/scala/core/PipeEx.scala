@@ -6,7 +6,7 @@ import hammer._
 import hpipe.BranchOp._
 import hpipe.arith._
 import hpipe.csr._
-import hpipe.riscv.AluOp
+import hpipe.riscv._
 import hpipe.riscv.AluOp._
 import hpipe.riscv.CsrOp._
 import hpipe.riscv.ExcpCode._
@@ -18,7 +18,6 @@ class PipeExIO(implicit p: HPipeParameters) extends StageIO {
   val csrTransform = Flipped(new CsrTransformPort)
 
   val feedForward = Output(new DestInfo)
-  val branch      = Valid(new BranchInfo)
 
   val stall = Input(Bool())
   val flush = Input(Bool())
@@ -27,6 +26,7 @@ class PipeExIO(implicit p: HPipeParameters) extends StageIO {
 class PipeEx(implicit val p: HPipeParameters)
     extends StageModule(new PipeExIO) {
   val fromSg = io.fromSg
+  val toMem  = io.toMem
 
   // The addr for branch & mem insts
   val addr = fromSg.addrBase +% fromSg.imm
@@ -94,21 +94,22 @@ class PipeEx(implicit val p: HPipeParameters)
 
   val realTarget = Mux(actualTake, brAddr, pred.stepPc)
 
-  val isBranch    = fromSg.flags.branch || fromSg.flags.jal
-  val branchValid = fromSg.valid &&
-    (isBranch || pred.take) && !io.stall
-  val redirect = branchValid && branchMiss
+  val isBranch = fromSg.flags.branch ||
+    fromSg.flags.jal
+  val branchValid = isBranch || pred.take
+  val redirect    = branchValid && branchMiss
 
-  io.branch.valid       := branchValid
-  io.branch.bits.isBr   := isBranch
-  io.branch.bits.pc     := fromSg.pc
-  io.branch.bits.flags  := fromSg.branch
-  io.branch.bits.take   := brTake
-  io.branch.bits.target := brAddr
-  io.branch.bits.stepPc := pred.stepPc
+  val branch = toMem.branch
+  branch.valid       := branchValid
+  branch.bits.isBr   := isBranch
+  branch.bits.pc     := fromSg.pc
+  branch.bits.flags  := fromSg.branch
+  branch.bits.take   := brTake
+  branch.bits.target := brAddr
+  branch.bits.stepPc := pred.stepPc
 
-  io.branch.bits.redirect       := redirect
-  io.branch.bits.redirectTarget := realTarget
+  branch.bits.redirect       := redirect
+  branch.bits.redirectTarget := realTarget
 
   // Exception
   val excp = io.toMem.excp
@@ -120,7 +121,6 @@ class PipeEx(implicit val p: HPipeParameters)
   excp.cause := Mux(brMisaligned, InstMisaligned.asUInt, fromSg.excp.cause)
 
   // To Mem
-  val toMem = io.toMem
   toMem.valid := fromSg.valid
   toMem.pc    := fromSg.pc
   toMem.inst  := fromSg.inst

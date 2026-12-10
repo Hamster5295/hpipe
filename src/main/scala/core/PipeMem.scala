@@ -15,12 +15,17 @@ class PipeMemIO(implicit p: HPipeParameters) extends StageIO {
   val flush = Input(Bool())
 
   val feedForward = new DestInfo
+  val branch      = Valid(new BranchInfo)
 }
 
 class PipeMem(implicit val p: HPipeParameters)
     extends StageModule(new PipeMemIO) {
   val fromEx = io.fromEx
   val toWb   = io.toWb
+
+  // Branch
+  io.branch       := fromEx.branch
+  io.branch.valid := fromEx.valid && fromEx.branch.valid && !io.stall
 
   // Load
   val loadBusy = RegZero(Bool())

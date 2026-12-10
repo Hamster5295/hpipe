@@ -60,10 +60,10 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   pipeSg.io.feedForwardMem := pipeMem.io.feedForward
 
   // Branch
-  val branch = pipeEx.io.branch
+  val branch = pipeMem.io.branch
   pipeIf.io.branch := branch
 
-  val redirect = branch.bits.redirect
+  val redirect = branch.valid && branch.bits.redirect
 
   // Stall
   pipeIf.io.stall  := pipeBusyMask.end(5).orR
@@ -98,7 +98,7 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   pipeMem.io.fromEx := RegStage(
     pipeEx.io.toMem,
     !pipeBusyMask.end(2).orR,
-    (pipeEx.io.busy && !pipeBusyMask.end(1)) || flush,
+    (pipeEx.io.busy && !pipeBusyMask.end(1)) || redirect || flush,
   )
   pipeWb.io.fromMem := RegStage(
     pipeMem.io.toWb,
