@@ -12,8 +12,6 @@ class PipeIdIO(implicit p: HPipeParameters) extends StageIO {
   val fromIf = Input(new If2IdIO)
   val toSg   = Output(new Id2SgIO)
 
-  val csrRead = Output(CsrAddr())
-
   val feedForward = Output(new DestInfo)
 }
 
@@ -60,7 +58,6 @@ class PipeId(implicit val p: HPipeParameters)
   // Csr
   val csrAddr = Mux(decoded.flags.mret, CsrAddr.MSTATUS, inst.head(12))
   toSg.csrAddr := csrAddr
-  io.csrRead   := csrAddr
 
   // Exception
   val excp = toSg.excp

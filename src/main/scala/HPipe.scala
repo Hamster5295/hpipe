@@ -45,9 +45,8 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
   regFile.io.writes := pipeWb.io.regWrite
 
   // CSR
-  pipeIf.io.csr            := csrFile.io.csrs
-  csrFile.io.reads(0).addr := pipeId.io.csrRead
-  pipeSg.io.csrRead        := csrFile.io.reads(0).data
+  pipeIf.io.csr := csrFile.io.csrs
+  pipeSg.io.csrRead <> csrFile.io.reads(0)
   pipeEx.io.csrTransform <> csrFile.io.transforms(0)
   pipeWb.io.csrWrite <> csrFile.io.writes(0)
   pipeWb.io.csr := csrFile.io.csrs
