@@ -14,7 +14,7 @@ class PipeSgIO(implicit p: HPipeParameters) extends StageIO {
 
   val rs1Read = Flipped(new RegFileReadPort)
   val rs2Read = Flipped(new RegFileReadPort)
-  val csrRead = Flipped(new CsrReadPort)
+  val csrRead = Input(Word())
 
   val feedForward = Output(new DestInfo)
 }
@@ -30,7 +30,6 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
 
   io.rs1Read.addr := fromId.rs1Addr
   io.rs2Read.addr := fromId.rs2Addr
-  io.csrRead.addr := fromId.csrAddr
 
   val rs1 = MuxIf(
     (ffEx.gprMatch(fromId.rs1Addr) && decoded.useRs1)  -> ffEx.gpr.bits.data,
@@ -45,7 +44,7 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
   val csrSrc = MuxIf(
     ffEx.csrMatch(fromId.csrAddr)  -> ffEx.csr.bits.data,
     ffMem.csrMatch(fromId.csrAddr) -> ffMem.csr.bits.data,
-  )(io.csrRead.data)
+  )(RegNxt(io.csrRead))
 
   val ldUseStall = fromId.valid && ffEx.gpr.bits.isLd &&
     ((decoded.useRs1 && ffEx.gprMatch(fromId.rs1Addr)) ||
