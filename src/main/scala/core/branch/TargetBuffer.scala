@@ -6,6 +6,7 @@ import chisel3.util._
 import hammer._
 import hpipe._
 import hpipe.widget.BtbDualReadMem
+import hpipe.widget.SimpleDualReadMem
 
 class TargetEntry(implicit p: HPipeParameters) extends Bundle {
   val tag    = UInt(p.Branch.TargetBuf.TagWidth.W)
@@ -38,10 +39,19 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
 
   // SRAM: Index -> GroupId
   val mems =
-    Seq.fill(ways)(Module(new BtbDualReadMem(
-      Valid(new TargetEntry),
-      groups,
-    )).io).asVec
+    Seq.fill(ways)(Module(
+      if (p.ExtC) {
+        new BtbDualReadMem(
+          Valid(new TargetEntry),
+          groups,
+        )
+      } else {
+        new SimpleDualReadMem(
+          Valid(new TargetEntry),
+          param.Depth,
+        )
+      },
+    ).io).asVec
   val plrus =
     Seq.fill(groups)(Module(new PseudoLruSelector(ways))).map(_.io).asVec
 

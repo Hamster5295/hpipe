@@ -15,9 +15,11 @@ BACKEND_DIR = backend
 
 # Generate / Tests
 
+CONFIG = config/rv32imc.toml
+
 verilog:
 	@echo Exporting SystemVerilog...
-	@$(MILL) $(PRJ).runMain $(TARGET) --target-dir build
+	@$(MILL) $(PRJ).runMain $(TARGET) --target-dir build --config $(CONFIG)
 
 test-all:
 	@echo Conducting all Tests..
