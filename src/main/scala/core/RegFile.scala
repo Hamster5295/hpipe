@@ -26,21 +26,15 @@ class RegFile(implicit val p: HPipeParameters) extends Module {
   val regs = RegZero(Vec(p.XLEN - 1, Word()))
 
   io.regs := regs
-  io.reads.map { r =>
-    val readTable = regs.zipWithIndex.map { case (reg, idx) =>
-      val addr = (idx + 1).U
-      (r.addr === addr, reg)
-    } :+ (r.addr === 0.U, 0.U)
 
-    r.data := Mux(
-      io.writes.addr === r.addr && r.addr =/= 0.U,
-      io.writes.data,
-      Mux1H(readTable),
-    )
-  }
+  io.reads.map(r => r.data := 0.U)
 
   regs.zipWithIndex.map { case (reg, idx) =>
     val addr = (idx + 1).U
+    io.reads.map(r => when(r.addr === addr)(r.data := reg))
     reg := Mux(io.writes.addr === addr, io.writes.data, reg)
   }
+
+  io.reads.map(r => when(r.addr === io.writes.addr)(r.data := io.writes.data))
+  io.reads.map(r => when(!r.addr.orR)(r.data := 0.U))
 }
