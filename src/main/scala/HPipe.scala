@@ -36,7 +36,8 @@ class HPipe(implicit val p: HPipeParameters) extends Module {
 
   // Ports
   pipeIf.io.inst <> io.inst
-  pipeMem.io.read <> io.read
+  pipeMem.io.read <> io.read.req
+  pipeWb.io.read <> io.read.resp
   pipeWb.io.write <> io.write
 
   // RegFile

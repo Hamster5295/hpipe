@@ -227,7 +227,9 @@ class Mem2WbIO(implicit p: HPipeParameters) extends PipeIO {
   val addr = Addr()
   val data = Word()
 
-  val mem = Valid(new WriteReq(p.AddrWidth, p.XLEN))
+  val funct = UInt(3.W)
+
+  val store = Valid(new WriteReq(p.AddrWidth, p.XLEN))
 
   val csrAddr = CsrAddr()
   val csrData = Word()

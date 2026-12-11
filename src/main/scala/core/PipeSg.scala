@@ -32,18 +32,18 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
   io.rs2Read.addr := fromId.rs2Addr
   io.csrRead.addr := fromId.csrAddr
 
-  val rs1MatchEx  = ffEx.gprMatch(fromId.rs1Addr)
-  val rs1MatchMem = ffMem.gprMatch(fromId.rs1Addr)
+  val rs1MatchEx  = ffEx.gprMatch(fromId.rs1Addr) && decoded.useRs1
+  val rs1MatchMem = ffMem.gprMatch(fromId.rs1Addr) && decoded.useRs1
   val rs1         = MuxIf(
-    (rs1MatchEx && decoded.useRs1)  -> ffEx.gpr.bits.data,
-    (rs1MatchMem && decoded.useRs1) -> ffMem.gpr.bits.data,
+    rs1MatchEx  -> ffEx.gpr.bits.data,
+    rs1MatchMem -> ffMem.gpr.bits.data,
   )(io.rs1Read.data)
 
-  val rs2MatchEx  = ffEx.gprMatch(fromId.rs2Addr)
-  val rs2MatchMem = ffMem.gprMatch(fromId.rs2Addr)
+  val rs2MatchEx  = ffEx.gprMatch(fromId.rs2Addr) && decoded.useRs2
+  val rs2MatchMem = ffMem.gprMatch(fromId.rs2Addr) && decoded.useRs2
   val rs2         = MuxIf(
-    (rs2MatchEx && decoded.useRs2)  -> ffEx.gpr.bits.data,
-    (rs2MatchMem && decoded.useRs2) -> ffMem.gpr.bits.data,
+    rs2MatchEx  -> ffEx.gpr.bits.data,
+    rs2MatchMem -> ffMem.gpr.bits.data,
   )(io.rs2Read.data)
 
   val csrSrc = MuxIf(
@@ -51,9 +51,9 @@ class PipeSg(implicit p: HPipeParameters) extends StageModule(new PipeSgIO) {
     ffMem.csrMatch(fromId.csrAddr) -> ffMem.csr.bits.data,
   )(io.csrRead.data)
 
-  val ldUseStall = fromId.valid && ffEx.gpr.bits.isLd &&
-    ((decoded.useRs1 && rs1MatchEx) ||
-      (decoded.useRs2 && rs2MatchEx))
+  val ldUseStall = fromId.valid &&
+    (ffEx.gpr.bits.isLd && (rs1MatchEx || rs2MatchEx) ||
+      ffMem.gpr.bits.isLd && (rs1MatchMem || rs2MatchMem))
 
   toEx.valid   := fromId.valid
   toEx.pc      := fromId.pc
