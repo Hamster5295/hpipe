@@ -21,6 +21,50 @@ case class CsrModel(
     write: UInt => UInt = i => i,
 )
 
+object Csrs {
+
+  def getList(csrs: Csrs)(implicit p: HPipeParameters): Seq[CsrModel] = {
+    val c = if (csrs == null) new Csrs else csrs
+    Seq(
+// format: off
+    CsrModel(MSTATUS,  RW, c.mstatus, write = _ | ("b11".U(2.W) << 11), reset = "b1_1000_0000_0000".U),
+    CsrModel(MISA,     RO, c.misa,    reset = (0x4000_0000 | (1<<8) | (1<<12) | (if (p.ExtC) (1<<2) else 0)).U),
+    
+    CsrModel(MIE,      RW, c.mie,   write = _ & "x888".U),
+    CsrModel(MTVEC,    RW, c.mtvec, write = _.head(p.AddrWidth - 2) ## 0.U(2.W)),
+
+    CsrModel(MSCRATCH, RW, c.mscratch),
+    CsrModel(MEPC,     RW, c.mepc,     write = _.head(p.PcUsedWidth) ## 0.U(p.PcUnusedWidth.W)),
+    CsrModel(MCAUSE,   RW, c.mcause),
+    CsrModel(MTVAL,    RW, c.mtval),
+    CsrModel(MIP,      RO, c.mip),
+
+    CsrModel(CYCLE,    RO, c.cycle),
+    CsrModel(INSTRET,  RO, c.instret),
+    CsrModel(CYCLEH,   RO, c.cycleh),
+    CsrModel(INSTRETH, RO, c.instreth),
+
+    CsrModel(MVENDORID, RO, c.mvendorid),
+    CsrModel(MARCHID,   RO, c.marchid),
+    CsrModel(MIMPID,    RO, c.mimpid),
+    CsrModel(MHARTID,   RO, c.mhartid),
+// format: on
+    )
+  }
+
+  def transform(addr: UInt, data: UInt)(implicit
+      p: HPipeParameters,
+  ): (Bool, UInt) = {
+    val list        = getList(null)
+    val implemented = addr.in(list.map(_.addr): _*)
+    val table       = list.map(model =>
+      (addr === model.addr, model.write(data)),
+    )
+
+    (implemented, Mux1H(table))
+  }
+}
+
 class Csrs(implicit p: HPipeParameters) extends Bundle {
 
   val mstatus = Word()
@@ -46,49 +90,17 @@ class Csrs(implicit p: HPipeParameters) extends Bundle {
   val mimpid    = Word()
   val mhartid   = Word()
 
-  private val csrList = Seq(
-// format: off
-    CsrModel(MSTATUS,  RW, mstatus,  write = _ | ("b11".U(2.W) << 11), reset = "b1_1000_0000_0000".U),
-    CsrModel(MISA,     RO, misa,     reset = (0x4000_0000 | (1<<8) | (1<<12) | (if (p.ExtC) (1<<2) else 0)).U),
-    
-    CsrModel(MIE,      RW, mie,      write = _ & "x888".U),
-    CsrModel(MTVEC,    RW, mtvec,    write = _.head(p.AddrWidth - 2) ## 0.U(2.W)),
-
-    CsrModel(MSCRATCH, RW, mscratch),
-    CsrModel(MEPC,     RW, mepc,     write = _.head(p.PcUsedWidth) ## 0.U(p.PcUnusedWidth.W)),
-    CsrModel(MCAUSE,   RW, mcause),
-    CsrModel(MTVAL,    RW, mtval),
-    CsrModel(MIP,      RO, mip),
-
-    CsrModel(CYCLE,    RO, cycle),
-    CsrModel(INSTRET,  RO, instret),
-    CsrModel(CYCLEH,   RO, cycleh),
-    CsrModel(INSTRETH, RO, instreth),
-
-    CsrModel(MVENDORID, RO, mvendorid),
-    CsrModel(MARCHID,   RO, marchid),
-    CsrModel(MIMPID,    RO, mimpid),
-    CsrModel(MHARTID,   RO, mhartid),
-// format: on
-  )
+  private val list = Csrs.getList(this)
 
   def reset(reset: Reset) =
-    when(reset.asBool)(csrList.map(c => c.data := c.reset))
+    when(reset.asBool)(list.map(c => c.data := c.reset))
 
   def read(port: CsrReadPort): Seq[(Bool, UInt)] =
-    csrList.map(model => (port.addr === model.addr, model.read(model.data)))
+    list.map(model => (port.addr === model.addr, model.read(model.data)))
 
   def write(port: CsrWritePort): Unit =
-    csrList.map(model =>
+    list.map(model =>
       if (model.mode == RW)
         when(port.addr === model.addr)(model.data := port.data),
     )
-
-  def transform(port: CsrTransformPort): Unit = {
-    port.implemented := port.addr.in(csrList.map(_.addr): _*)
-    csrList.map(model =>
-      if (model.mode == RW)
-        when(port.addr === model.addr)(port.result := model.write(port.data)),
-    )
-  }
 }

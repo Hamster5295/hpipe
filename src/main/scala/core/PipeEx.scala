@@ -15,8 +15,6 @@ class PipeExIO(implicit p: HPipeParameters) extends StageIO {
   val fromSg = Input(new Sg2ExIO)
   val toMem  = Output(new Ex2MemIO)
 
-  val csrTransform = Flipped(new CsrTransformPort)
-
   val feedForward = Output(new DestInfo)
 
   val stall = Input(Bool())
@@ -55,15 +53,14 @@ class PipeEx(implicit val p: HPipeParameters)
   mdu.io.flush := io.flush
 
   // csr
-  val csrTr   = io.csrTransform
-  val csrData = MuxIf(
-    (fromSg.funct.end(2) === Rs.asUInt) -> (fromSg.src1 | fromSg.csrSrc),
-    (fromSg.funct.end(2) === Rc.asUInt) -> ((~fromSg.src1) & fromSg.csrSrc),
-  )(fromSg.src1)
-
-  csrTr.addr := fromSg.csrAddr
-  csrTr.data := csrData
-  val csrResult = csrTr.result
+  val isRs    = fromSg.funct.end(2) === Rs.asUInt
+  val isRc    = fromSg.funct.end(2) === Rc.asUInt
+  val csrData = Mux1H(Seq(
+    isRs             -> (fromSg.src1 | fromSg.csrSrc),
+    isRc             -> ((~fromSg.src1) & fromSg.csrSrc),
+    (!isRs && !isRc) -> fromSg.src1,
+  ))
+  val (csrImpl, csrResult) = Csrs.transform(fromSg.csrAddr, csrData)
 
   val result = MuxIf(
     fromSg.flags.csr    -> fromSg.csrSrc,
@@ -130,7 +127,7 @@ class PipeEx(implicit val p: HPipeParameters)
   toMem.addr  := addr
   toMem.flags := fromSg.flags
 
-  toMem.csrImpl := csrTr.implemented
+  toMem.csrImpl := csrImpl
   toMem.csrAddr := fromSg.csrAddr
   toMem.csrData := csrResult
 
@@ -142,7 +139,7 @@ class PipeEx(implicit val p: HPipeParameters)
   toId.gpr.bits.isLd := fromSg.flags.load
 
   toId.csr.valid :=
-    fromSg.valid && fromSg.flags.csr && fromSg.csrAddr.orR && csrTr.implemented
+    fromSg.valid && fromSg.flags.csr && fromSg.csrAddr.orR && csrImpl
   toId.csr.bits.addr := fromSg.csrAddr
   toId.csr.bits.data := csrResult
 

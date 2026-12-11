@@ -23,9 +23,9 @@ class CsrTransformPort(implicit p: HPipeParameters) extends Bundle {
 }
 
 class CsrFileIO(implicit val p: HPipeParameters) extends Bundle {
-  val reads      = Vec(1, new CsrReadPort)
-  val writes     = Vec(1, new CsrWritePort)
-  val transforms = Vec(1, new CsrTransformPort)
+  val reads  = Vec(1, new CsrReadPort)
+  val writes = Vec(1, new CsrWritePort)
+//   val transforms = Vec(1, new CsrTransformPort)
 
   val interrupt = Input(new InterruptSource)
 
@@ -41,11 +41,11 @@ class CsrFile(implicit val p: HPipeParameters) extends Module {
   val csr = Reg(new Csrs) // No RegInit here as it forces reset values
 
   io.reads.map(i => i.data := 0.U)
-  io.transforms.map(i => i.result := i.data)
+//   io.transforms.map(i => i.result := i.data)
 
   io.reads.map(r => r.data := Mux1H(csr.read(r)))
   io.writes.map(csr.write(_))
-  io.transforms.map(csr.transform(_))
+//   io.transforms.map(csr.transform(_))
 
   // Passthrough
   io.reads.map(r =>
