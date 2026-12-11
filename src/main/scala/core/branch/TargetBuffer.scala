@@ -81,13 +81,12 @@ class TargetBuffer(implicit p: HPipeParameters) extends Module {
     val valid = hits.orR
     val index = PriorityEncoder(hits)
 
-    val curGroup = RegNxt(group)
-    plrus(curGroup).hitValid := valid
-    plrus(curGroup).hitIndex := index
+    plrus(groupNxt).hitValid := valid
+    plrus(groupNxt).hitIndex := index
 
     val result = Wire(Valid(new TargetEntry))
     result.valid := valid
-    result.bits  := entries(index).bits
+    result.bits  := Mux1H(hits.asBools, entries).bits
     result
   }
 
