@@ -41,25 +41,6 @@ class PipeMem(implicit val p: HPipeParameters)
       !io.stall
   io.read.bits.addr := fromEx.addr
 
-//   io.read.resp.ready := fromEx.valid && fromEx.flags.load
-//   val loaded = io.read.resp.bits.data
-//   val result = MuxLookup(fromEx.funct, 0.U)(Seq(
-//     LoadOp.Byte.asUInt  -> SignExt(loaded.end(8), 32),
-//     LoadOp.Half.asUInt  -> SignExt(loaded.end(16), 32),
-//     LoadOp.Word.asUInt  -> loaded,
-//     LoadOp.UByte.asUInt -> loaded.end(8),
-//     LoadOp.UHalf.asUInt -> loaded.end(16),
-//   ))
-
-//   loadBusy := MuxIf(
-//     io.flush -> false.B,
-
-//     // When req/resp differs, busy should change;
-//     // and req.fire means busy should change to TRUE
-//     (io.read.req.fire ^ io.read.resp.fire) -> io.read.req.fire,
-//   )(loadBusy)
-//   val loadDone = (io.read.resp.fire && loadBusy) || loadMisaligned
-
   // Store
   val storeMisaligned = MuxLookup(fromEx.funct, false.B)(Seq(
     StoreOp.Byte.asUInt -> false.B,
@@ -98,10 +79,6 @@ class PipeMem(implicit val p: HPipeParameters)
     fromEx.excp.valid                       -> fromEx.excp.cause,
     (fromEx.flags.load && loadMisaligned)   -> LoadMisaligned.asUInt,
     (fromEx.flags.store && storeMisaligned) -> StoreAmoMisaligned.asUInt,
-
-    // // Load access fault
-    // (fromEx.flags.load && loadDone && io.read.resp.bits.excp) ->
-    //   LoadAccessFault.asUInt,
   )(fromEx.excp.cause)
 
   // Feed forward
