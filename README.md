@@ -74,11 +74,11 @@ This stage is introduced as timing is not sufficient for `Decoder` and Source Ge
 
 ### EX
 
-The EX stage currently uses **Carry Lookahead Adder**, **Radix-4 Booth Multiplier** and **Non-restoring remainder Divider** as its arithmatic implemention
+The EX stage currently uses **Carry Lookahead Adder**, **Radix-4 Booth Multiplier** and **SRT-4 Divider** as its arithmatic implemention
 
 - The **Carry Lookahead Adder** implements a *group-of-4* hierarchy, i.e. at most 4 adders shares a **Carry Lookahead Unit**
 - The **Radix-4 Booth Multiplier** currently produces result in 1 cycle, which might have impact on frequency
-- The **Non-restoring remainder Divider** requires 32 cycles for a normal divide operation
+- The **SRT-4 Divider** requires 16 cycles for a normal divide operation
 
 Note that DSP Macros are used when specified `Fpga = true` in parameters
 
@@ -95,7 +95,7 @@ The WB stage signals whether a valid instruction is retired.
 
 ### Feed Forward
 
-There're 2 primary paths to forward:
+There is only one primary paths to forward:
 
 1. SG
 
@@ -106,29 +106,41 @@ The SG stage requires up-to-date source data (`rs1` & `rs2`). Thus, if `rs1` or 
 - EX(needs MEM) -> SG: 1 cycle's stall
 
 
-2. IF
-
-The IF stage requires `rs1` to generate the address of `JALR` to predict jump location.  
-
-If `rs1` can be forwarded, BTB will predict correctly, as `JALR` always takes branch; otherwise, BTB won't predict, as dest pc is not known for now.
-
-- ID -> IF: Will not predict
-- SG -> IF: Will not predict
-- EX -> IF: Will not predict (Even though it can, this is for performance consideration)
-- MEM -> IF: Predict
-
-
 ## PPA
+
+### CoreMark
+
+**Default (BTB 32 Entries)**: 
+- Perf       = 2.1065 CoreMark/Hz
+- IPC        = 0.6071
+- BranchMiss = 17.3775%
+
+**Default (BTB 512 Entries)**: 
+- Perf       = 2.1670 CoreMark/Hz
+- IPC        = 0.6245
+- BranchMiss = 11.4056%
+
 
 ### FPGA
 
 Characteristics were estimated using Xilinx part `xc7a200t`
 
-- Power = 436mW
-- Clock Freq = 169.5MHz
+**Default**
+
+- Power = 548mW
+- Clock Freq = 187.8MHz
 - Utilization
-  - LUT = 4616
-  - FF  = 4967
+  - LUT = 4522
+  - FF  = 3470
+  - DSP = 4
+
+**BTB Depth = 512**
+
+- Power = 550mW
+- Clock Freq = 173.1MHz
+- Utilization
+  - LUT = 4968
+  - FF  = 3699
   - DSP = 4
 
 
@@ -136,11 +148,21 @@ Characteristics were estimated using Xilinx part `xc7a200t`
 
 Characteristics were estimated using [icsprout55](https://github.com/openecos-projects/icsprout55-pdk) 55nm PDK
 
-- Power = 23.71mW
-- Clock Freq = 250.38MHz
-- Area = 79342.76um2
+**Default**
 
-> The mass decline of Frequency comes from the io preservation by OpenSTA
+- Power = 32.13 mW
+- Clock Freq = 373.4 MHz
+- Area = 81998.84 um2
+
+**BTB Depth = 512**
+
+- Power = 146.89 mW
+- Clock Freq = 416.6 MHz
+- Area = 359614.08 um2
+
+> [!NOTE]
+>
+> The BTB is not optimized by SRAM macros in ASIC synthesis. The results are only for reference.
 
 ## Road Map
 - [x] Enable GDB Debugging
