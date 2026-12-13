@@ -76,7 +76,7 @@ class PipeWb(implicit val p: HPipeParameters)
     excp.valid                 -> fromMem.excp.cause,
   ))
 
-  val trapped   = excpValid || (fromMem.valid && intr && !storeBusy)
+  val trapped = excpValid || (fromMem.valid && intr && !storeBusy && !loadBusy)
   val trapCause = Mux(intr, "x8000_0000".U | intrCause, excpCause)
 
   // Reg & Csr Write
