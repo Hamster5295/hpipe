@@ -48,7 +48,7 @@ case class HPipeParameters(
 case class TargetBufferParameters(
     val Depth:    Int = 32,
     val Ways:     Int = 2,
-    val TagWidth: Int = 16,
+    val TagWidth: Int = 8,
 )
 
 case class HistoryTableParameters(
