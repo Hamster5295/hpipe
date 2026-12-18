@@ -112,8 +112,8 @@ class PipeIf(implicit val p: HPipeParameters)
     realigner.io.nextPc               := nextPc
     realigner.io.output.ready         := !io.stall
 
-    val decomp = Module(new RvcDecompressor)
-    decomp.io.in := realigner.io.output.bits.inst
+    val expander = Module(new RvcExpander)
+    expander.io.in := realigner.io.output.bits.inst
 
     (
       realigner.io.output.valid,
@@ -121,7 +121,7 @@ class PipeIf(implicit val p: HPipeParameters)
 
       Mux(
         realigner.io.output.bits.isC,
-        decomp.io.out,
+        expander.io.out,
         realigner.io.output.bits.inst,
       ),
       realigner.io.output.bits.isC,

@@ -5,7 +5,7 @@ import chisel3.simulator.scalatest.ChiselSim
 import chisel3.simulator.scalatest.Cli.EmitFst
 import hammer.test.Sim
 import hammer.test.Test
-import hpipe.decode.RvcDecompressor
+import hpipe.decode.RvcExpander
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 
@@ -46,7 +46,7 @@ class RvcSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst {
   )
 
   "RvcDecompressor should expand all RV32C instructions" in
-    simulate(new RvcDecompressor()(HPipeParameters())) { dut =>
+    simulate(new RvcExpander()(HPipeParameters())) { dut =>
       Test("all", dut) { dut =>
         val failures = cases.flatMap { case (name, (comp, exp)) =>
           dut.io.in.poke(comp.U)
@@ -81,7 +81,7 @@ class RvcSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst {
   )
 
   "RvcDecompressor should reject reserved RV32C encodings" in
-    simulate(new RvcDecompressor()(HPipeParameters())) { dut =>
+    simulate(new RvcExpander()(HPipeParameters())) { dut =>
       Test("reserved", dut) { dut =>
         val failures = illegalCases.flatMap { case (name, comp) =>
           dut.io.in.poke(comp.U)
@@ -95,7 +95,7 @@ class RvcSpec extends AnyFreeSpec with Matchers with ChiselSim with EmitFst {
     }
 
   "RvcDecompressor should keep HINTs legal" in
-    simulate(new RvcDecompressor()(HPipeParameters())) { dut =>
+    simulate(new RvcExpander()(HPipeParameters())) { dut =>
       Test("hints", dut) { dut =>
         val failures = hintCases.flatMap { case (name, (comp, exp)) =>
           dut.io.in.poke(comp.U)
