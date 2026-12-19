@@ -16,10 +16,11 @@ BACKEND_DIR = backend
 # Generate / Tests
 
 CONFIG = config/rv32imc.toml
+TARGET_DIR = build
 
 verilog:
 	@echo Exporting SystemVerilog...
-	@$(MILL) $(PRJ).runMain $(TARGET) --target-dir build --config $(CONFIG)
+	@$(MILL) $(PRJ).runMain $(TARGET) --target-dir $(TARGET_DIR) --config $(CONFIG)
 
 test-all:
 	@echo Conducting all Tests..
@@ -41,22 +42,19 @@ format:
 # Simulation with Verilator
 
 SIM_DIR = sim
-SIM_CONFIG = config/sim.toml
 
 APP ?= dummy
 APP_DIR = $(SIM_DIR)/app/$(APP)
 APP_ELF = $(SIM_DIR)/app/build/$(APP)/$(APP).elf
 
-
-verilog-sim:
-	@echo Exporting SystemVerilog for Simulation...
-	@rm -rf sim/rtl/*
-	@$(MILL) $(PRJ).runMain $(TARGET) --config $(SIM_CONFIG) --target-dir sim/rtl
+verilog-sim: TARGET_DIR = $(SIM_DIR)/rtl
+verilog-sim: CONFIG = config/sim.toml
+verilog-sim: verilog
 
 sim: verilog-sim
 	@$(MAKE) -C $(APP_DIR) sim
 
-perf: SIM_CONFIG := config/perf.toml
+perf: CONFIG := config/perf.toml
 perf: verilog-sim
 	@$(MAKE) -C $(APP_DIR) sim
 
@@ -78,11 +76,9 @@ gdb:
 
 FPGA_DIR = $(BACKEND_DIR)/fpga
 
-verilog-fpga:
-	@echo Exporting SystemVerilog for FPGA Analysis...
-	@$(MILL) $(PRJ).runMain $(TARGET) 	\
-		--config config/fpga.toml 		\
-		--target-dir $(FPGA_DIR)/rtl
+verilog-fpga: TARGET_DIR = $(FPGA_DIR)/rtl
+verilog-fpga: CONFIG = config/fpga.toml
+verilog-fpga: verilog
 
 init-fpga: verilog-fpga
 	@$(MAKE) -C $(FPGA_DIR) init
@@ -98,11 +94,9 @@ ASIC_DIR = $(BACKEND_DIR)/asic
 init-asic:
 	@$(MAKE) -C $(ASIC_DIR) init
 
-verilog-asic:
-	@echo Exporting SystemVerilog for ASIC Analysis...
-	@$(MILL) $(PRJ).runMain $(TARGET) 	\
-		--config config/asic.toml 		\
-		--target-dir $(ASIC_DIR)/rtl
+verilog-asic: TARGET_DIR = $(ASIC_DIR)/rtl
+verilog-asic: CONFIG = config/asic.toml
+verilog-asic: verilog
 
 asic: verilog-asic
 	@echo Analysing backend...
@@ -113,6 +107,17 @@ asic: verilog-asic
 
 
 backend: fpga asic
+
+
+# Logic Depth Lint
+
+depth-fpga: verilog-fpga
+	@$(MAKE) -C backend/depth fpga
+
+depth-asic: verilog-asic
+	@$(MAKE) -C backend/depth asic
+
+depth: depth-fpga depth-asic
 
 # Publish
 
